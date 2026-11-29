@@ -4,6 +4,9 @@ __pycache__/
 # Distribution / packaging
 build/
 
+# Executable files
+tspmed
+
 # Unit test / coverage reports
 .cache
 
