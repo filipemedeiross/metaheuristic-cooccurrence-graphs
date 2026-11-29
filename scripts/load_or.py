@@ -18,7 +18,7 @@ def loader():
     root_dir      = os.path.abspath(
         os.path.join(os.path.dirname(__file__), "..")
     )
-    instances_dir = os.path.join   (root_dir, "instances")
+    instances_dir = os.path.join   (root_dir, "instances/or")
 
     os.makedirs(instances_dir, exist_ok=True)
 
