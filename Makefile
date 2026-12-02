@@ -5,7 +5,7 @@ CPPC = g++
 CXXFLAGS = -std=c++20 -O2 -Wall -Wextra -pedantic
 
 TARGET_EXEC := tspmed
-SRC_DIRS    := solver
+SRC_DIRS    := libs/xopt/src
 BUILD_DIR   := build
 
 # Find all the C++ files
