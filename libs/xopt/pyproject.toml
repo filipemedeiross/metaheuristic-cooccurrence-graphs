@@ -1,0 +1,11 @@
+[project]
+name = "xopt"
+version = "0.1.0"
+description = "Python bindings for the XOpt tabu search and k-medoids toolkit."
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = []
+
+[build-system]
+requires = ["setuptools>=64", "pybind11>=3.0"]
+build-backend = "setuptools.build_meta"
