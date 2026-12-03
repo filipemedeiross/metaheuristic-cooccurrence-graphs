@@ -7,6 +7,8 @@ Structural analysis of metaheuristic solution memories through co-occurrence gra
 - `scripts/`: instance downloads;
 - `instances/`: benchmark data;
 - `libs/xopt/`: C++ solver and python bindings, with package build files;
+- `src/`: reusable functions;
+- `notebooks/`: research notebooks;
 - `Makefile`: builds the standalone `tspmed` executable from the project root.
 
-The root `pyproject.toml` and `uv.lock` retain the committed research environment. The library is built and installed separately, without adding a workspace or changing the root dependency declarations.
+The root `pyproject.toml` and `uv.lock` define the research environment. The library is built and installed separately, without adding a workspace or changing the root dependency declarations.
