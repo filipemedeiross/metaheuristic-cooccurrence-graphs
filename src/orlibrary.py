@@ -107,6 +107,6 @@ def load_instance(path: Path, *, warm_start: bool = True) -> PmedianInstance:
         import xopt
 
         instance   = xopt.Instance(str(path))
-        facilities = xopt.kmedoids(instance, max_iter=5, restarts=1)[0].medoids
+        facilities = xopt.kmedoids(instance, max_iter=5, restarts=5)[0].medoids
 
     return PmedianInstance(n, m, p, distances, facilities)
