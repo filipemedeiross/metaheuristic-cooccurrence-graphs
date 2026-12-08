@@ -111,7 +111,9 @@ def max_p_cut_local_search(
     return best_labels, best_cut, best_internal
 
 
-def _densities(labels, A) -> tuple[float, float]:
+def partition_densities(labels, A) -> tuple[float, float]:
+    """Return mean edge weights per possible pair within and between groups"""
+
     matrix = _adjacency(A)
     groups = _labels   (labels, len(matrix))
 
@@ -126,18 +128,6 @@ def _densities(labels, A) -> tuple[float, float]:
         internal / internal_pairs if internal_pairs else 0.0,
         cut      / external_pairs if external_pairs else 0.0,
     )
-
-
-def internal_density(labels, A) -> float:
-    """Mean edge weight across all possible pairs within groups"""
-
-    return _densities(labels, A)[0]
-
-
-def external_density(labels, A) -> float:
-    """Mean edge weight across all possible pairs between groups"""
-
-    return _densities(labels, A)[1]
 
 
 def cluster_delta_stats(labels, A, p: int) -> list[dict]:
