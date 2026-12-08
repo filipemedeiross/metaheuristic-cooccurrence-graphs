@@ -93,9 +93,7 @@ def detect_communities(graph: nx.Graph) -> list[frozenset[int]]:
     if graph.number_of_edges() == 0:
         return [frozenset((node,)) for node in graph]
 
-    return list(
-        nx.community.greedy_modularity_communities(graph, weight=None)
-    )
+    return nx.community.greedy_modularity_communities(graph, weight=None)
 
 
 def community_rows(
