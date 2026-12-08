@@ -74,13 +74,19 @@ def build_cooccurrence_graph(adjacency: ArrayLike) -> nx.Graph:
     return nx.from_numpy_array(np.asarray(adjacency))
 
 
-def detect_communities(graph: nx.Graph) -> list[frozenset[int]]:
-    """Find greedy modularity communities using topology"""
+def detect_communities(
+    graph: nx.Graph,
+
+    *,
+
+    weight: str | None = None,
+) -> list[frozenset[int]]:
+    """Find greedy modularity communities, using topology by default"""
 
     if graph.number_of_edges() == 0:
         return [frozenset((node,)) for node in graph]
 
-    return nx.community.greedy_modularity_communities(graph, weight=None)
+    return nx.community.greedy_modularity_communities(graph, weight=weight)
 
 
 def community_rows(
