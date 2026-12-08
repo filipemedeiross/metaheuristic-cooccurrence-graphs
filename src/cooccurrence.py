@@ -37,7 +37,7 @@ def select_elite_memory(
     if not 0 < fraction <= 1:
         raise ValueError("fraction must be in (0, 1].")
 
-    count = max(1, int(np.ceil(len(memory) * fraction)))
+    count = int(np.ceil(len(memory) * fraction))
 
     selected = sorted    (memory, key=lambda solution: solution["cost"])[:count]
     matrix   = np.asarray(
