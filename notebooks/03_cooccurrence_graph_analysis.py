@@ -93,8 +93,8 @@ def _(factor, instance_name, max_iter, pymedian, restarts, root):
 @app.cell
 def _(co, details, top_fraction):
     elite     = co.select_elite_memory     (details["long_term_memory"], top_fraction)
-    adjacency = co.cooccurrence_matrix     (elite.matrix)
-    graph     = co.build_cooccurrence_graph(adjacency   )
+    adjacency = co.cooccurrence_matrix     (elite    )
+    graph     = co.build_cooccurrence_graph(adjacency)
     return adjacency, elite, graph
 
 
@@ -194,6 +194,8 @@ def _(
 ):
     _total = cut_weight + internal_weight
 
+    _int_density, _ext_density = partition.partition_densities(labels, adjacency)
+
     mo.vstack([
         mo.md(f"""
         ## ANTI-COMMUNITIES — MAX-p-CUT
@@ -204,10 +206,7 @@ def _(
 
         Groups may become empty during local search.
 
-        Mean weight per internal pair:
-        **{partition.internal_density(labels, adjacency):.4f}**;
-        per external pair: **{partition.external_density(labels, adjacency):.4f}**.
-        These weighted densities are counts per pair, not probabilities.
+        Mean weight per internal pair: **{_int_density:.4f}**; per external pair: **{_ext_density:.4f}**.
         """),
 
         mo.ui.table(partition.cluster_delta_stats(labels, adjacency, groups), selection=None),
