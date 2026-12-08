@@ -52,8 +52,8 @@ def heatmap(
 
     figure.colorbar(image, ax=axis, label="Co-occurrence count")
 
-    ticks = np.unique(np.linspace(0, size - 1, min(size, 15), dtype=int))
-    best  = set      (best_facilities)
+    ticks = np.linspace(0, size - 1, min(size, 15), dtype=int)
+    best  = set        (best_facilities)
 
     tick_labels = [
         f"{indices[i]}{'*' if indices[i] in best else ''}"
