@@ -11,9 +11,6 @@ def _adjacency(A) -> np.ndarray:
     if matrix.ndim != 2 or matrix.shape[0] != matrix.shape[1]:
         raise ValueError("A must be a square adjacency matrix.")
 
-    if not np.isfinite(matrix).all() or (matrix < 0).any():
-        raise ValueError("A must contain finite, nonnegative weights.")
-
     if not np.allclose(matrix, matrix.T) or np.any(np.diag(matrix)):
         raise ValueError("A must be symmetric with a zero diagonal.")
 
@@ -28,9 +25,6 @@ def _labels(labels, n: int) -> np.ndarray:
             return values.astype(int)
 
         raise ValueError("labels must contain one integer group per node.")
-
-    if np.any(values < 0):
-        raise ValueError("Group labels must be nonnegative.")
 
     return values
 
@@ -63,9 +57,6 @@ def max_p_cut_local_search(
 
     matrix = _adjacency(A)
 
-    if int(p) != p or p < 1:
-        raise ValueError("p must be a positive integer.")
-
     n = len(matrix)
     if n == 0:
         return np.empty(0, dtype=int), 0.0, 0.0
@@ -74,7 +65,7 @@ def max_p_cut_local_search(
 
     rng = np.random.default_rng(seed)
 
-    best_labels   = np.zeros(n, dtype=int)
+    best_labels   =  np.zeros(n, dtype=int)
     best_cut      = -np.inf
     best_internal =  np.inf
 
@@ -111,8 +102,11 @@ def max_p_cut_local_search(
                 break
 
         cut, internal = _weights(labels, matrix)
+
         if cut > best_cut + 1e-12:
-            best_labels, best_cut, best_internal = labels.copy(), cut, internal
+            best_labels   = labels.copy()
+            best_cut      = cut
+            best_internal = internal
 
     return best_labels, best_cut, best_internal
 
