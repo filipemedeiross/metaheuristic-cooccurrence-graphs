@@ -23,8 +23,8 @@ def heatmap(
     if values.ndim != 2 or values.shape[0] != values.shape[1]:
         raise ValueError("matrix must be square and two-dimensional.")
 
-    size    = len (values)
-    indices = list(range(size)) if facilities is None else list(facilities)
+    size    = len  (values)
+    indices = range(size  ) if facilities is None else facilities
 
     if len(indices) != size:
         raise ValueError("facilities must contain one index per matrix row.")
