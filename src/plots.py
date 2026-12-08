@@ -26,9 +26,6 @@ def heatmap(
     size    = len  (values)
     indices = range(size  ) if facilities is None else facilities
 
-    if len(indices) != size:
-        raise ValueError("facilities must contain one index per matrix row.")
-
     figure, axis = plt.subplots(figsize=(8, 6), layout="constrained")
 
     axis.set_title(title)
@@ -48,7 +45,12 @@ def heatmap(
 
         return figure
 
-    image = axis.imshow(values, cmap="YlOrRd", interpolation="nearest")
+    image = axis.imshow(
+        values,
+
+        cmap         ="YlOrRd" ,
+        interpolation="nearest",
+    )
 
     figure.colorbar(image, ax=axis, label="Co-occurrence count")
 
@@ -73,8 +75,6 @@ def core_plots(core_values: ArrayLike) -> Figure:
     """Show facility k-core levels (k >= 2) and their full distribution"""
 
     values = np.asarray(core_values)
-    if values.ndim != 1:
-        raise ValueError("core_values must be one-dimensional.")
 
     figure, axes = plt.subplots(1, 2, figsize=(13, 5), layout="constrained")
 
@@ -91,7 +91,12 @@ def core_plots(core_values: ArrayLike) -> Figure:
             alpha=0.7             ,
         )
 
-        figure.colorbar(scatter, ax=scatter_axis, label="k-core level")
+        figure.colorbar(
+            scatter,
+
+            ax   =scatter_axis  ,
+            label="k-core level",
+        )
     else:
         scatter_axis.text(
             0.5,
