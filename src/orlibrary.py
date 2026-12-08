@@ -9,6 +9,16 @@ from dataclasses    import dataclass
 import numpy as np
 
 
+@dataclass
+class PmedianInstance:
+    n: int
+    m: int
+    p: int
+
+    distances         : np.ndarray
+    initial_facilities: list[int] | None
+
+
 def select_instances(
     directory: Path,
 
@@ -16,9 +26,6 @@ def select_instances(
     limit  : int | None = None,
 ) -> list[Path]:
     """Filter instance filenames by regular expression, then limit in numeric order"""
-
-    if limit is not None and limit < 1:
-        raise ValueError("The instance limit must be positive.")
 
     regex = re.compile(pattern or "")
 
@@ -54,39 +61,23 @@ def load_best_known_costs(path: Path) -> dict[str, int]:
         }
 
 
-@dataclass
-class PmedianInstance:
-    n: int
-    m: int
-    p: int
-
-    distances         : np.ndarray
-    initial_facilities: list[int] | None
-
-
 def load_instance(path: Path, *, warm_start: bool = True) -> PmedianInstance:
     """Compute shortest paths and optionally obtain zero-based initial facilities"""
 
     with path.open() as file:
         n, m, p = map(int, file.readline().split())
 
-        if not 1 <= p <= n or m < 0:
-            raise ValueError(f"Invalid instance dimensions in {path.name}.")
-
         distances = np.full((n, n), np.inf)
-
-        edges = (
+        edges     = (
             line.split()
             for line in file
             if  line.strip()
         )
+
         count = 0
 
         for count, fields in enumerate(edges, 1):
             u, v, weight = map(int, fields)
-
-            if not (1 <= u <= n and 1 <= v <= n and weight >= 0):
-                raise ValueError(f"Invalid edge {count} in {path.name}.")
 
             distances[u - 1, v - 1] = distances[v - 1, u - 1] = weight
 
@@ -107,6 +98,6 @@ def load_instance(path: Path, *, warm_start: bool = True) -> PmedianInstance:
         import xopt
 
         instance   = xopt.Instance(str(path))
-        facilities = xopt.kmedoids(instance, max_iter=5, restarts=5)[0].medoids
+        facilities = xopt.kmedoids(instance , max_iter=5, restarts=5)[0].medoids
 
     return PmedianInstance(n, m, p, distances, facilities)
