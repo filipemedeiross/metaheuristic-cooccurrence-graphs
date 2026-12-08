@@ -38,7 +38,7 @@ def _():
 
 @app.cell
 def _():
-    time_limit_seconds = float(os.getenv("PMED_TIME_LIMIT_SECONDS") or 180)
+    time_limit_seconds = float(os.getenv("PMED_TIME_LIMIT_SECONDS") or 60)
 
     instance_filter = os.getenv("PMED_INSTANCE_FILTER")
     _limit          = os.getenv("PMED_MAX_INSTANCES"  )
