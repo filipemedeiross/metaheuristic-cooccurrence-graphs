@@ -31,24 +31,15 @@ def select_elite_memory(
 ) -> EliteMemory:
     """Keep ceil(fraction * solutions) cheapest entries, including at least one"""
 
-    if not memory:
-        raise ValueError("Long-term memory is empty.")
-
-    if not 0 < fraction <= 1:
-        raise ValueError("fraction must be in (0, 1].")
-
     count = int(np.ceil(len(memory) * fraction))
 
-    selected = sorted    (memory, key=lambda solution: solution["cost"])[:count]
+    selected = sorted    (memory, key=lambda s: s["cost"])[:count]
     matrix   = np.asarray(
         [
             solution["facilities"]
             for solution in selected
         ]
     )
-
-    if matrix.ndim != 2 or matrix.shape[1] == 0:
-        raise ValueError("Facilities must be nonempty binary vectors of equal length.")
 
     if not np.isin(matrix, (0, 1)).all():
         raise ValueError("Facilities must use binary encoding.")
@@ -67,12 +58,8 @@ def cooccurrence_matrix(matrix: ArrayLike | EliteMemory) -> NDArray[np.int64]:
     if isinstance(matrix, EliteMemory):
         selections = matrix.matrix
     else:
-        selections = np.asarray(matrix)
-
-        if selections.ndim != 2 or not np.isin(selections, (0, 1)).all():
-            raise ValueError("matrix must be a two-dimensional binary selection matrix.")
-
-        selections = selections.astype(np.int64)
+        selections = np        .asarray(matrix  )
+        selections = selections.astype (np.int64)
 
     adjacency = selections.T @ selections
 
@@ -88,7 +75,7 @@ def build_cooccurrence_graph(adjacency: ArrayLike) -> nx.Graph:
 
 
 def detect_communities(graph: nx.Graph) -> list[frozenset[int]]:
-    """Find greedy modularity communities using topology, as in the source notebook"""
+    """Find greedy modularity communities using topology"""
 
     if graph.number_of_edges() == 0:
         return [frozenset((node,)) for node in graph]
@@ -97,9 +84,10 @@ def detect_communities(graph: nx.Graph) -> list[frozenset[int]]:
 
 
 def community_rows(
-    graph           : nx.Graph               ,
-    communities     : Iterable[Iterable[int]],
-    best_facilities : Iterable[int] = (),
+    graph: nx.Graph,
+
+    communities    : Iterable[Iterable[int]]     ,
+    best_facilities: Iterable[int          ] = (),
 ) -> list[dict[str, Any]]:
     """Summarize non-singleton communities and positive internal edge weights"""
 
@@ -165,10 +153,7 @@ def ranking_rows(
 def find_cliques_greedy(
     adjacency_matrix: ArrayLike, min_cooccurrence: int = 100
 ) -> list[list[int]]:
-    """Grow cliques with pair counts above a threshold; this is not exhaustive"""
-
-    if min_cooccurrence < 1:
-        raise ValueError("min_cooccurrence must be positive.")
+    """Grow cliques with pair counts above a threshold"""
 
     adjacency = np.asarray(adjacency_matrix)
 
@@ -219,12 +204,12 @@ def clique_rows(
     adjacency       : ArrayLike,
     matrix          : ArrayLike,
     costs           : ArrayLike,
-    cliques         : Iterable[Sequence[int]],
-    best_facilities : Iterable[int] = ()     ,
+    cliques         : Iterable[Sequence[int]]     ,
+    best_facilities : Iterable[int          ] = (),
 ) -> list[dict[str, Any]]:
     """Summarize clique pair weights, joint support and solution costs"""
 
-    adjacency = np.asarray(adjacency)
+    adjacency = np.asarray(adjacency      )
     best      = set       (best_facilities)
 
     rows = []
@@ -256,9 +241,6 @@ def densest_subgraph_greedy(
 ) -> tuple[set[int], float]:
     """Peel minimum weighted-degree nodes, maximizing internal weight / nodes"""
 
-    if min_size < 1:
-        raise ValueError("min_size must be positive.")
-
     adjacency = np.asarray(adjacency_matrix, dtype=float)
     remaining = np.ones   (len(adjacency)  , dtype=bool )
 
@@ -279,8 +261,8 @@ def densest_subgraph_greedy(
             np.argmin(np.where(remaining, degrees, np.inf))
         )
 
-        total_weight -= degrees  [   node]
+        total_weight   -= degrees  [   node]
         remaining[node] = False
-        degrees      -= adjacency[:, node]
+        degrees        -= adjacency[:, node]
 
     return best_nodes, best_density
