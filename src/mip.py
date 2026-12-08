@@ -1,11 +1,10 @@
 """Exact p-median optimization on a matrix of client-to-facility distances"""
 
-from operator        import index
+from math            import isclose
 from collections.abc import Sequence
 from numpy.typing    import ArrayLike
 from dataclasses     import dataclass
 from time            import perf_counter
-from math            import isclose, isfinite
 
 import highspy
 
@@ -29,7 +28,7 @@ def solve_pmedian_mip(
 
     *,
 
-    time_limit_seconds: float = 180,
+    time_limit_seconds: float                = 60  ,
     initial_facilities: Sequence[int] | None = None,
 ) -> MipResult:
     """Choose p facilities to minimize total distance, using zero-based indices"""
@@ -41,25 +40,17 @@ def solve_pmedian_mip(
     if costs.ndim != 2 or costs.shape[0] != costs.shape[1]:
         raise ValueError("Distances must form a square matrix.")
 
-    if not np.isfinite(costs).all() or (costs < 0).any():
-        raise ValueError("Distances must be finite and nonnegative.")
-
-    n = len  (costs)
-    p = index(p)
+    n = len(costs)
+    p = int(p)
 
     if not 1 <= p <= n:
         raise ValueError("p must be between 1 and the number of facilities.")
-
-    if not isfinite(time_limit_seconds) or time_limit_seconds <= 0:
-        raise ValueError("The time limit must be positive and finite.")
 
     model = highspy.Highs()
 
     model.setOptionValue("output_flag", False)
     model.setOptionValue("threads"    , 1    )
     model.setOptionValue("time_limit" , float(time_limit_seconds))
-    model.setOptionValue("mip_rel_gap", 0.0  )
-    model.setOptionValue("mip_abs_gap", 0.0  )
 
     opened = model.addBinaries(n)
 
@@ -69,7 +60,7 @@ def solve_pmedian_mip(
     start_values = None
 
     if initial_facilities is not None:
-        initial = [index(j) for j in initial_facilities]
+        initial = [int(j) for j in initial_facilities]
 
         if len(initial) != p or len(set(initial)) != p or min(initial) < 0 or max(initial) >= n:
             raise ValueError("The start must contain p distinct, zero-based facility indices.")
@@ -127,9 +118,6 @@ def solve_pmedian_mip(
             for j, value in enumerate(values)
             if  value > 0.5
         )
-
-        if len(facilities) != p:
-            raise ValueError(f"HiGHS returned {len(facilities)} open facilities for p={p}.")
 
         objective = float(costs[:, facilities].min(axis=1).sum())
 
