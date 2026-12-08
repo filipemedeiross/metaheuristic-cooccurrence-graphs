@@ -206,7 +206,7 @@ def clique_solution_stats(
         return 0, float("nan"), float("nan")
 
     subset = np.asarray(costs)[
-        (np.asarray(matrix)[:, sorted(clique)] == 1).all(axis=1)
+        (np.asarray(matrix)[:, clique] == 1).all(axis=1)
     ]
 
     if not subset.size:
