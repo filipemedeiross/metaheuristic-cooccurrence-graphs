@@ -61,16 +61,20 @@ def select_elite_memory(
     return EliteMemory(matrix.astype(np.int64), costs)
 
 
-def cooccurrence_matrix(matrix: ArrayLike) -> NDArray[np.int64]:
-    """Count joint selections with integer arithmetic and a zero diagonal"""
+def cooccurrence_matrix(matrix: ArrayLike | EliteMemory) -> NDArray[np.int64]:
+    """Count joint selections, reusing validated int64 matrices from EliteMemory"""
 
-    selections = np.asarray(matrix)
+    if isinstance(matrix, EliteMemory):
+        selections = matrix.matrix
+    else:
+        selections = np.asarray(matrix)
 
-    if selections.ndim != 2 or not np.isin(selections, (0, 1)).all():
-        raise ValueError("matrix must be a two-dimensional binary selection matrix.")
+        if selections.ndim != 2 or not np.isin(selections, (0, 1)).all():
+            raise ValueError("matrix must be a two-dimensional binary selection matrix.")
 
-    selections = selections.astype(np.int64)
-    adjacency  = selections.T @ selections
+        selections = selections.astype(np.int64)
+
+    adjacency = selections.T @ selections
 
     np.fill_diagonal(adjacency, 0)
 
