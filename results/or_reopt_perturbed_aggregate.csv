@@ -1,0 +1,10 @@
+variant,instances,solved_instances,mean_candidate_facility_fraction,mean_objective_value,mean_improvement_over_previous_pct,mean_gap_to_unrestricted_pct,mean_total_variant_seconds
+baseline,40,40,1.000,5533.825,-0.008,0.000,71.568
+highest_k_core,40,40,0.143,5532.025,0.007,-0.016,0.233
+densest_subgraph,40,40,0.123,5535.100,-0.094,0.086,0.050
+k_core_densest_union,40,40,0.143,5532.025,0.007,-0.016,0.236
+max_p_cut,40,40,1.000,5532.125,0.003,-0.011,79.326
+community,40,40,0.134,5535.325,-0.049,0.041,0.144
+nonzero_frequency,40,40,0.162,5531.975,0.010,-0.018,0.854
+top_frequency_k_core_size,40,40,0.143,5532.025,0.008,-0.016,0.229
+top_frequency_densest_size,40,40,0.123,5537.075,-0.135,0.127,0.049
