@@ -46,14 +46,14 @@ class ReoptimizationRow:
     structure_extraction_runtime_seconds : float | None = None
     perturbation_runtime_seconds         : float | None = None
     pre_reoptimization_seconds           : float | None = None
-    previous_solution_perturbed_objective: float | None = None
+    previous_solution_perturbed_objective: int   | None = None
     previous_solution_degradation_percent: float | None = None
 
     memory_size               : int   | None = None
     top_solution_count        : int   | None = None
     top_cost_cutoff           : int   | None = None
     cooccurrence_edges        : int   | None = None
-    cooccurrence_total_weight : float | None = None
+    cooccurrence_total_weight : int   | None = None
     nonzero_frequency_count   : int   | None = None
     nonzero_frequency_fraction: float | None = None
 
@@ -179,12 +179,13 @@ def benchmark_reoptimization(
             seed        =settings.seed        ,
         )
 
-        common.memory_size                = candidates.memory_size
-        common.top_solution_count         = candidates.top_solution_count
-        common.top_cost_cutoff            = candidates.top_cost_cutoff
-        common.cooccurrence_edges         = candidates.cooccurrence_edges
-        common.cooccurrence_total_weight  = float(candidates.cooccurrence_total_weight                             )
-        common.nonzero_frequency_count    = len  (candidates.variants["nonzero_frequency"].allowed_facilities or ())
+        common.memory_size               = candidates.memory_size
+        common.top_solution_count        = candidates.top_solution_count
+        common.top_cost_cutoff           = candidates.top_cost_cutoff
+        common.cooccurrence_edges        = candidates.cooccurrence_edges
+        common.cooccurrence_total_weight = candidates.cooccurrence_total_weight
+
+        common.nonzero_frequency_count    = len(candidates.variants["nonzero_frequency"].allowed_facilities or ())
         common.nonzero_frequency_fraction = common.nonzero_frequency_count / common.n
 
         perturbation_started = perf_counter()
@@ -205,7 +206,7 @@ def benchmark_reoptimization(
 
         common.perturbation_runtime_seconds          = finished - perturbation_started
         common.pre_reoptimization_seconds            = finished - meta_started
-        common.previous_solution_perturbed_objective = float       (previous_cost)
+        common.previous_solution_perturbed_objective =              previous_cost
         common.previous_solution_degradation_percent = _gap_percent(previous_cost, cost)
     except Exception as exc:
         common.status        =  "PIPELINE_ERROR"
