@@ -28,10 +28,12 @@ def solve_pmedian_mip(
 
     *,
 
-    time_limit_seconds: float                = 60  ,
-    initial_facilities: Sequence[int] | None = None,
+    time_limit_seconds: float = 60,
+    initial_facilities: Sequence[int          ] | None = None,
+    allowed_facilities: Sequence[int          ] | None = None,
+    partition_groups  : Sequence[Sequence[int]] | None = None,
 ) -> MipResult:
-    """Choose p facilities to minimize total distance, using zero-based indices"""
+    """Choose p facilities, optionally restricting candidates and opening one per group"""
 
     build_start = perf_counter()
 
@@ -46,31 +48,91 @@ def solve_pmedian_mip(
     if not 1 <= p <= n:
         raise ValueError("p must be between 1 and the number of facilities.")
 
+    candidates = tuple(range(n))
+
+    if allowed_facilities is not None:
+        candidates = tuple(
+            sorted(
+                {
+                    int(facility)
+                    for facility in allowed_facilities
+                }
+            )
+        )
+
+        if len(candidates) < p:
+            raise ValueError("The candidate pool must contain at least p facilities."        )
+
+        if candidates[0] < 0 or candidates[-1] >= n:
+            raise ValueError("Candidate facility indices must be within the distance matrix.")
+
+        costs = costs[:, candidates]
+
+    column_by_facility = {
+        facility : column
+        for column, facility in enumerate(candidates)
+    }
+    candidate_count    = len(candidates)
+
     model = highspy.Highs()
 
     model.setOptionValue("output_flag", False)
     model.setOptionValue("threads"    , 1    )
     model.setOptionValue("time_limit" , float(time_limit_seconds))
 
-    opened = model.addBinaries(n)
+    opened = model.addBinaries(candidate_count)
 
     model.addConstr            (model.qsum(opened) == p       )
     model.changeObjectiveOffset(float(costs.min(axis=1).sum()))
 
+    group_columns = []
+
+    if partition_groups is not None:
+        if len(partition_groups) != p:
+            raise ValueError("There must be p partition groups.")
+
+        for group in partition_groups:
+            columns = sorted(
+                {
+                    column_by_facility[j]
+                    for j in group
+                    if  j in column_by_facility
+                }
+            )
+
+            if not columns:
+                raise ValueError("Each partition group must contain an available facility.")
+
+            group_columns.append(columns)
+
+            model.addConstr(model.qsum(opened[columns]) == 1)
+
     start_values = None
 
     if initial_facilities is not None:
-        initial = [int(j) for j in initial_facilities]
+        start_facilities = {int(j) for j in initial_facilities}
 
-        if len(initial) != p or len(set(initial)) != p or min(initial) < 0 or max(initial) >= n:
-            raise ValueError("The start must contain p distinct, zero-based facility indices.")
+        if (
+                len(initial_facilities) != p or
+                len(start_facilities  ) != p or
+            not     start_facilities    <= column_by_facility.keys()
+        ):
+            raise ValueError("The start must contain p distinct candidate facilities.")
 
-        start_values = [0.0] * n
+        initial = [
+            column_by_facility[j]
+            for j in start_facilities
+        ]
+
+        if any(len(set(initial).intersection(columns)) != 1 for columns in group_columns):
+            raise ValueError("The start must contain one facility from each partition group.")
+
+        start_values = [0.0] * candidate_count
         for j in initial:
             start_values[j] = 1.0
 
     for row in costs:
-        nearest = np.argsort(row)[: n - p + 1]
+        nearest = np.argsort(row)[: candidate_count - p + 1]
 
         levels, first = np.unique(row[nearest], return_index=True)
 
@@ -111,15 +173,19 @@ def solve_pmedian_mip(
     objective  = None
 
     if model.getInfo().primal_solution_status == highspy.kSolutionStatusFeasible:
-        values = model.getSolution().col_value[:n]
+        values = model.getSolution().col_value[:candidate_count]
 
-        facilities = tuple(
+        selected = tuple(
             j
             for j, value in enumerate(values)
             if  value > 0.5
         )
 
-        objective = float(costs[:, facilities].min(axis=1).sum())
+        if len(selected) != p:
+            raise ValueError("HiGHS did not select exactly p facilities.")
+
+        facilities = tuple(candidates[j] for j in selected     )
+        objective  = float(costs[:, selected].min(axis=1).sum())
 
         if not isclose(objective, model.getObjectiveValue(), rel_tol=1e-9, abs_tol=1e-4):
             raise ValueError("HiGHS objective differs from the cost of the open facilities.")
