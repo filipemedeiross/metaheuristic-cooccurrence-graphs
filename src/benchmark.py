@@ -12,6 +12,13 @@ from tempfile    import TemporaryDirectory
 from .orlibrary import load_instance
 
 
+def _instance_dimensions(path: Path) -> tuple[int, int]:
+    with path.open() as file:
+        n, _, p = map(int, file.readline().split())
+
+    return n, p
+
+
 def _gap_percent(cost: float | None, reference: int | None) -> float | None:
     if cost is None or reference is None or reference == 0:
         return None
@@ -148,8 +155,7 @@ def benchmark_ts(
 
     started = perf_counter()
     try:
-        with path.open() as file:
-            row.n, _, row.p = map(int, file.readline().split())
+        row.n, row.p = _instance_dimensions(path)
 
         summary, _ = pymedian.solve_pmedian(
             path,
@@ -241,15 +247,137 @@ def summarize_ts_results(rows: list[dict]) -> list[dict]:
     return summaries
 
 
+def benchmark_interpretability(
+    path           : Path      ,
+    best_known_cost: int | None,
+
+    *,
+
+    restarts    : int   = 8   ,
+    max_iter    : int   = 25  ,
+    factor      : float = 1.0 ,
+    top_fraction: float = 0.1 ,
+    cut_restarts: int   = 10  ,
+    cut_max_iter: int   = 1000,
+    seed        : int   = 42  ,
+) -> dict:
+    """Run tabu search and measure the structure of its elite solution memory"""
+
+    from .cooccurrence import (
+        build_cooccurrence_graph,
+        cooccurrence_matrix     ,
+        select_elite_memory     ,
+    )
+
+    from .interpretability import StructuralMetrics, structural_metrics
+
+
+    row = {
+        "instance" : path.stem,
+        "n"        : None,
+        "p"        : None,
+
+        "best_known_cost"                      : best_known_cost,
+        "best_cost"                            : None,
+        "gap_percent"                          : None,
+        "memory_size"                          : None,
+        "top_solution_count"                   : None,
+        "top_cost_cutoff"                      : None,
+        "cooccurrence_edges"                   : None,
+        "cooccurrence_total_weight"            : None,
+        "metaheuristic_runtime_seconds"        : None,
+        "structure_extraction_runtime_seconds" : None,
+        "total_pipeline_runtime_seconds"       : None,
+
+        **dict.fromkeys(StructuralMetrics.__annotations__),
+
+        "status"        : "error",
+        "error_message" : None   ,
+    }
+
+    started = perf_counter()
+    try:
+        row["n"], row["p"] = _instance_dimensions(path)
+
+        from pymedian import solve_pmedian
+
+        started          = perf_counter ()
+        summary, details = solve_pmedian(
+            path,
+
+            restarts      =restarts,
+            max_iter      =max_iter,
+            factor        =factor  ,
+            details_format="binary",
+        )
+        solver_seconds    = perf_counter() - started
+
+        memory = details["long_term_memory"]
+        if not memory:
+            raise ValueError("Long-term memory is empty.")
+
+        elite     = select_elite_memory     (memory   , top_fraction)
+        adjacency = cooccurrence_matrix     (elite    )
+        graph     = build_cooccurrence_graph(adjacency)
+
+        best_facilities = {
+            facility - 1
+            for facility in summary["tspmed_facilities"]
+        }
+
+        structure_started = perf_counter      ()
+        metrics           = structural_metrics(
+            adjacency      ,
+            graph          ,
+            best_facilities,
+            summary["p"]   ,
+
+            cut_restarts=cut_restarts,
+            cut_max_iter=cut_max_iter,
+            seed        =seed        ,
+        )
+        finished = perf_counter()
+
+        cost = int(summary["tspmed_cost"])
+
+        row.update(
+            n=summary["n"],
+            p=summary["p"],
+
+            best_cost  =cost,
+            gap_percent=_gap_percent(cost, best_known_cost),
+
+            memory_size              =len(memory      ),
+            top_solution_count       =len(elite.costs ),
+            top_cost_cutoff          =int(elite.cutoff),
+            cooccurrence_edges       =graph.number_of_edges(  ),
+            cooccurrence_total_weight=int(adjacency.sum() // 2),
+
+            metaheuristic_runtime_seconds       =solver_seconds,
+            structure_extraction_runtime_seconds=finished - structure_started,
+            total_pipeline_runtime_seconds      =finished - started          ,
+
+            **metrics,
+
+            status="ok",
+        )
+    except Exception as exc:
+        row["total_pipeline_runtime_seconds"] = perf_counter() - started
+        row["error_message"                 ] = f"{type(exc).__name__}: {exc}"
+
+    return row
+
+
 def save_results(
     rows: list[dict],
     path: Path      ,
 
     *,
 
-    exclude_columns: tuple[str, ...] = ()
+    exclude_columns: tuple[str, ...] = (),
+    float_precision: int             = 2 ,
 ) -> None:
-    """Save floats to two decimals and include errors when present"""
+    """Save results with fixed decimal precision and include errors when present"""
 
     if not rows:
         raise ValueError("At least one benchmark result is required.")
@@ -281,7 +409,7 @@ def save_results(
             for row in rows:
                 values = {
                     column : (
-                        f"{row[column]:.2f}"
+                        f"{row[column]:.{float_precision}f}"
                         if   isinstance(row[column], float)
                         else row[column]
                     )
