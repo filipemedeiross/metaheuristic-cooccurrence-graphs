@@ -61,7 +61,7 @@ def _():
 
         perturbation_delta=float(os.getenv("REOPT_PERTURBATION_DELTA", "0.10")),
         affected_fraction =0.10,
-        time_limit_seconds=float(os.getenv("REOPT_TIME_LIMIT_SECONDS", "400" )),
+        time_limit_seconds=float(os.getenv("REOPT_TIME_LIMIT_SECONDS", "300" )),
     )
     return (settings,)
 
