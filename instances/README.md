@@ -47,12 +47,10 @@ This will:
 
 ## TSPLIB95 TSP INSTANCES
 
-The loader discovers individual `.tsp` and `.tsp.gz` files in the Heidelberg catalog. [Original catalog](https://comopt.ifi.uni-heidelberg.de/software/TSPLIB95/tsp.html)
+The loader discovers individual `.tsp` and `.tsp.gz` files in the Heidelberg catalog. An instance is eligible when it meets all three criteria:
 
-An instance is eligible when it meets all three criteria.
-
-- `TYPE` is `TSP`.
-- The file contains a `NODE_COORD_SECTION`.
+- `TYPE` is `TSP`;
+- The file contains a `NODE_COORD_SECTION`;
 - `EDGE_WEIGHT_TYPE` is `EUC_2D`, `CEIL_2D`, `ATT`, or `GEO`.
 
 ```bash
