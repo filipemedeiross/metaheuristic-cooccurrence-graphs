@@ -4,7 +4,7 @@ import os
 
 import marimo as mo
 
-from .or_reopt_experiment import ReoptimizationSettings
+from .reopt_experiment import ReoptimizationSettings
 
 
 def settings_from_environment() -> ReoptimizationSettings:

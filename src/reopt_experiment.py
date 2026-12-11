@@ -6,17 +6,17 @@ from collections import defaultdict
 from time        import perf_counter
 from dataclasses import dataclass, asdict, replace
 
-from collections.abc import Callable
+from collections.abc import Callable    , Iterable, Mapping
 from contextlib      import AbstractContextManager, nullcontext
 
 import numpy as np
 
 from pymedian import solve_pmedian
 
-from .mip                 import solve_pmedian_mip
-from .orlibrary           import load_perturbed_distances
-from .benchmark           import _gap_percent , save_results
-from .or_reopt_candidates import VARIANT_NAMES, ReoptVariant, extract_reopt_candidates
+from .mip              import solve_pmedian_mip
+from .pmedian_graph    import load_perturbed_distances
+from .benchmark        import _gap_percent , save_results
+from .reopt_candidates import VARIANT_NAMES, ReoptVariant, extract_reopt_candidates
 
 
 @dataclass(frozen=True)
@@ -296,6 +296,36 @@ def aggregate_reoptimization(rows: list[dict]) -> list[dict]:
     return aggregate
 
 
+def run_reoptimization(
+    paths: Iterable[Path],
+
+    *,
+
+    settings        : ReoptimizationSettings,
+    references      : Mapping [str, int] | None                      = None       ,
+    prepare_instance: Callable[[Path], AbstractContextManager[Path]] = nullcontext,
+) -> tuple[list[dict], list[dict]]:
+    """Return per-instance results and variant summaries for the input order"""
+
+    references = references if references is not None else {}
+
+    rows = []
+
+    for offset, path in enumerate(paths):
+        rows.extend(
+            benchmark_reoptimization(
+                               path      ,
+                references.get(path.name),
+
+                settings         =settings              ,
+                perturbation_seed=settings.seed + offset,
+                prepare_instance =prepare_instance      ,
+            )
+        )
+
+    return rows, aggregate_reoptimization(rows)
+
+
 def save_reoptimization_results(
     rows            : list[dict],
     aggregate       : list[dict],
@@ -303,7 +333,7 @@ def save_reoptimization_results(
 
     *,
 
-    prefix: str = "or_reopt_perturbed",
+    prefix: str,
 ) -> None:
     """Write the per-instance runs and variant aggregate with fixed decimal precision"""
 

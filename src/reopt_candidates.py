@@ -1,4 +1,4 @@
-"""Facility restrictions derived from the elite memory of the original instance"""
+"""P-median facility restrictions derived from elite solution memory"""
 
 from __future__ import annotations
 
