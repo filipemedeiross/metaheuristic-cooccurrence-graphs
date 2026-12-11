@@ -53,6 +53,8 @@ The loader discovers individual `.tsp` and `.tsp.gz` files in the Heidelberg cat
 - The file contains a `NODE_COORD_SECTION`;
 - `EDGE_WEIGHT_TYPE` is `EUC_2D`, `CEIL_2D`, `ATT`, or `GEO`.
 
+> **Obs**.: The loader skips `linhp318`.
+
 ```bash
 # Run from the project root
 uv run python -m scripts.load_tsplib

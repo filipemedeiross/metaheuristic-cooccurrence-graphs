@@ -26,6 +26,8 @@ DESTINATION = Path(__file__).resolve().parents[1] / "instances" / "tsplib"
 GEOMETRIC_TYPES = {"EUC_2D", "CEIL_2D"    , "ATT"   , "GEO"     }
 LOAD_ERRORS     = (OSError , HTTPException, EOFError, ValueError, ZlibError)
 
+EXCLUDED_FILES = {"linhp318.tsp", "linhp138.tsp"}
+
 
 class TspLinks(HTMLParser):
     def __init__(self, base_url: str) -> None:
@@ -187,6 +189,9 @@ def is_geometric_tsp(payload: bytes) -> bool:
 
 
 def load_instance(path: Path, url: str) -> str:
+    if path.name.lower() in EXCLUDED_FILES:
+        return "discarded"
+
     try:
         if is_geometric_tsp(path.read_bytes()):
             return "reused"
