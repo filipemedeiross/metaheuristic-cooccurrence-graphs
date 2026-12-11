@@ -125,7 +125,7 @@ def load_edge_weights(path: Path) -> np.ndarray:
         q2 = np.cos(lat[:, None] - lat)
         q3 = np.cos(lat[:, None] + lat)
 
-        cosine = ((1 + q1) * q2 - (1 - q1) * q3) / 2
+        cosine  = ((1 + q1) * q2 - (1 - q1) * q3) / 2
         weights = 6378.388 * np.arccos(np.clip(cosine, -1, 1)) + 1
     else:
         x, y = coords.T
