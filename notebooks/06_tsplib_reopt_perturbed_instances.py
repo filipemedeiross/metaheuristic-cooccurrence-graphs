@@ -71,6 +71,10 @@ def _(paths, settings):
         settings        =settings            ,
         prepare_instance=pmedian_solver_input,
     )
+
+    for _row in rows:
+        _row.pop("best_known_cost"          , None)
+        _row.pop("metaheuristic_gap_percent", None)
     return aggregate, rows
 
 
