@@ -1,10 +1,13 @@
-"""Run and summarize OR-Library reoptimization on perturbed instances"""
+"""Run and summarize p-median reoptimization on perturbed graphs"""
 
 from pathlib     import Path
 from statistics  import fmean
 from collections import defaultdict
 from time        import perf_counter
 from dataclasses import dataclass, asdict, replace
+
+from collections.abc import Callable
+from contextlib      import AbstractContextManager, nullcontext
 
 import numpy as np
 
@@ -141,73 +144,76 @@ def benchmark_reoptimization(
 
     settings         : ReoptimizationSettings,
     perturbation_seed: int                   ,
+
+    prepare_instance: Callable[[Path], AbstractContextManager[Path]] = nullcontext,
 ) -> list[dict]:
     """Find candidates once and solve every variant on the same perturbed distances"""
 
     common = ReoptimizationRow(path.stem, best_known_cost)
 
     try:
-        meta_started = perf_counter()
+        with prepare_instance(path) as solver_path:
+            meta_started = perf_counter()
 
-        summary, details = solve_pmedian(
-            path,
+            summary, details = solve_pmedian(
+                solver_path,
 
-            restarts      =settings.restarts,
-            max_iter      =settings.max_iter,
-            factor        =settings.factor  ,
-            details_format="binary"         ,
-        )
+                restarts      =settings.restarts,
+                max_iter      =settings.max_iter,
+                factor        =settings.factor  ,
+                details_format="binary"         ,
+            )
 
-        structure_started = perf_counter()
+            structure_started = perf_counter()
 
-        common.metaheuristic_runtime_seconds = structure_started - meta_started
+            common.metaheuristic_runtime_seconds = structure_started - meta_started
 
-        common.n = int(summary["n"])
-        common.p = int(summary["p"])
-        cost     = int(summary["tspmed_cost"])
+            common.n = int(summary["n"])
+            common.p = int(summary["p"])
+            cost     = int(summary["tspmed_cost"])
 
-        common.metaheuristic_best_cost   = cost
-        common.metaheuristic_gap_percent = _gap_percent(cost, best_known_cost)
+            common.metaheuristic_best_cost   = cost
+            common.metaheuristic_gap_percent = _gap_percent(cost, best_known_cost)
 
-        candidates = extract_reopt_candidates(
-            summary,
-            details,
+            candidates = extract_reopt_candidates(
+                summary,
+                details,
 
-            top_fraction=settings.top_fraction,
-            cut_restarts=settings.cut_restarts,
-            cut_max_iter=settings.cut_max_iter,
-            seed        =settings.seed        ,
-        )
+                top_fraction=settings.top_fraction,
+                cut_restarts=settings.cut_restarts,
+                cut_max_iter=settings.cut_max_iter,
+                seed        =settings.seed        ,
+            )
 
-        common.memory_size               = candidates.memory_size
-        common.top_solution_count        = candidates.top_solution_count
-        common.top_cost_cutoff           = candidates.top_cost_cutoff
-        common.cooccurrence_edges        = candidates.cooccurrence_edges
-        common.cooccurrence_total_weight = candidates.cooccurrence_total_weight
+            common.memory_size               = candidates.memory_size
+            common.top_solution_count        = candidates.top_solution_count
+            common.top_cost_cutoff           = candidates.top_cost_cutoff
+            common.cooccurrence_edges        = candidates.cooccurrence_edges
+            common.cooccurrence_total_weight = candidates.cooccurrence_total_weight
 
-        common.nonzero_frequency_count    = len(candidates.variants["nonzero_frequency"].allowed_facilities or ())
-        common.nonzero_frequency_fraction = common.nonzero_frequency_count / common.n
+            common.nonzero_frequency_count    = len(candidates.variants["nonzero_frequency"].allowed_facilities or ())
+            common.nonzero_frequency_fraction = common.nonzero_frequency_count / common.n
 
-        perturbation_started = perf_counter()
+            perturbation_started = perf_counter()
 
-        common.structure_extraction_runtime_seconds = perturbation_started - structure_started
+            common.structure_extraction_runtime_seconds = perturbation_started - structure_started
 
-        distances = load_perturbed_distances(
-            path,
+            distances = load_perturbed_distances(
+                solver_path,
 
-            delta            =settings.perturbation_delta,
-            seed             =perturbation_seed          ,
-            affected_fraction=settings.affected_fraction ,
-        )
+                delta            =settings.perturbation_delta,
+                seed             =perturbation_seed          ,
+                affected_fraction=settings.affected_fraction ,
+            )
 
-        previous_cost = int(distances[:, candidates.best_facilities].min(axis=1).sum())
+            previous_cost = int(distances[:, candidates.best_facilities].min(axis=1).sum())
 
-        finished = perf_counter()
+            finished = perf_counter()
 
-        common.perturbation_runtime_seconds          = finished - perturbation_started
-        common.pre_reoptimization_seconds            = finished - meta_started
-        common.previous_solution_perturbed_objective =              previous_cost
-        common.previous_solution_degradation_percent = _gap_percent(previous_cost, cost)
+            common.perturbation_runtime_seconds          = finished - perturbation_started
+            common.pre_reoptimization_seconds            = finished - meta_started
+            common.previous_solution_perturbed_objective =              previous_cost
+            common.previous_solution_degradation_percent = _gap_percent(previous_cost, cost)
     except Exception as exc:
         common.status        =  "PIPELINE_ERROR"
         common.error_message = f"{type(exc).__name__}: {exc}"
@@ -290,17 +296,25 @@ def aggregate_reoptimization(rows: list[dict]) -> list[dict]:
     return aggregate
 
 
-def save_reoptimization_results(rows: list[dict], aggregate: list[dict], output_directory: Path) -> None:
+def save_reoptimization_results(
+    rows            : list[dict],
+    aggregate       : list[dict],
+    output_directory: Path,
+
+    *,
+
+    prefix: str = "or_reopt_perturbed",
+) -> None:
     """Write the per-instance runs and variant aggregate with fixed decimal precision"""
 
     exclude = () if any(row["error_message"] for row in rows) else ("error_message",)
 
     save_results(
-        rows                                           ,
-        output_directory / "or_reopt_perturbed_raw.csv",
+        rows                                  ,
+        output_directory / f"{prefix}_raw.csv",
 
         exclude_columns=exclude,
         float_precision=3      ,
     )
 
-    save_results(aggregate, output_directory / "or_reopt_perturbed_aggregate.csv", float_precision=3)
+    save_results(aggregate, output_directory / f"{prefix}_aggregate.csv", float_precision=3)
