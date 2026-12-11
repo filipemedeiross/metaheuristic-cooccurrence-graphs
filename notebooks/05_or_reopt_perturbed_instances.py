@@ -21,14 +21,9 @@ with app.setup:
         sys.path.insert(0, str(root))
 
 
-    from src.or_reopt_experiment import (
-        ReoptimizationSettings     ,
-        aggregate_reoptimization   ,
-        benchmark_reoptimization   ,
-        save_reoptimization_results,
-    )
-
-    from src.orlibrary import load_best_known_costs, select_instances
+    from src.orlibrary        import select_instances  , load_best_known_costs
+    from src.reopt_notebook   import result_tables     , settings_from_environment
+    from src.reopt_experiment import run_reoptimization, save_reoptimization_results
 
 
 @app.cell(hide_code=True)
@@ -49,20 +44,7 @@ def _():
 
 @app.cell
 def _():
-    settings = ReoptimizationSettings(
-        restarts=int  (os.getenv("REOPT_META_RESTARTS", "8"  )),
-        max_iter=int  (os.getenv("REOPT_META_MAX_ITER", "25" )),
-        factor  =float(os.getenv("REOPT_META_FACTOR"  , "1.0")),
-
-        top_fraction=float(os.getenv("REOPT_TOP_FRACTION"      , "0.10")),
-        cut_restarts=int  (os.getenv("REOPT_MAX_P_CUT_RESTARTS", "10"  )),
-        cut_max_iter=int  (os.getenv("REOPT_MAX_P_CUT_MAX_ITER", "1000")),
-        seed        =int  (os.getenv("REOPT_GLOBAL_SEED"       , "42"  )),
-
-        perturbation_delta=float(os.getenv("REOPT_PERTURBATION_DELTA", "0.10")),
-        affected_fraction =0.10,
-        time_limit_seconds=float(os.getenv("REOPT_TIME_LIMIT_SECONDS", "300" )),
-    )
+    settings = settings_from_environment()
     return (settings,)
 
 
@@ -86,52 +68,23 @@ def _():
 
 @app.cell
 def _(paths, references, settings):
-    rows = []
-
     _progress = mo.status.progress_bar(paths, title="Reoptimizing perturbed instances")
 
-    for _offset, _path in enumerate(_progress):
-        rows.extend(benchmark_reoptimization(
-            _path                     ,
-            references.get(_path.name),
+    rows, aggregate = run_reoptimization(
+        _progress,
 
-            settings         =settings               ,
-            perturbation_seed=settings.seed + _offset,
-        ))
-
-    aggregate = aggregate_reoptimization(rows)
+        settings  =settings  ,
+        references=references,
+    )
     return aggregate, rows
 
 
 @app.cell(hide_code=True)
 def _(aggregate, rows):
     if os.getenv("REOPT_SAVE_RESULTS_CSV", "1") != "0":
-        save_reoptimization_results(rows, aggregate, root / "results")
+        save_reoptimization_results(rows, aggregate, root / "results", prefix="or_reopt_perturbed")
 
-    _tables = {}
-    for _label, _data in (
-        ("By variant"             , aggregate),
-        ("By instance and variant", rows     ),
-    ):
-        _columns = list(_data[0])
-
-        if "error_message" in _columns and not any(row["error_message"] for row in _data):
-            _columns.remove("error_message")
-
-        _tables[_label] = mo.ui.table(
-            _data,
-
-            selection      =None    ,
-            page_size      =10      ,
-            visible_columns=_columns,
-            format_mapping ={
-                column: "{:.3f}"
-                for column in _columns
-                if  any(isinstance(row[column], float) for row in _data)
-            },
-        )
-
-    mo.ui.tabs(_tables)
+    result_tables(rows, aggregate)
 
 
 if __name__ == "__main__":
