@@ -21,13 +21,9 @@ with app.setup:
         sys.path.insert(0, str(root))
 
 
-    from src.or_reopt_experiment import (
-        aggregate_reoptimization   ,
-        benchmark_reoptimization   ,
-        save_reoptimization_results,
-    )
-    from src.reopt_notebook import result_tables       , settings_from_environment
-    from src.tsplib         import pmedian_solver_input, select_geometric_instances
+    from src.reopt_notebook   import result_tables       , settings_from_environment
+    from src.tsplib           import pmedian_solver_input, select_geometric_instances
+    from src.reopt_experiment import run_reoptimization  , save_reoptimization_results
 
 
 @app.cell(hide_code=True)
@@ -40,7 +36,7 @@ def _():
 @app.cell(hide_code=True)
 def _():
     mo.md(r"""
-    Each local geometric TSPLIB instance with \(n \le 300\) becomes a complete graph weighted by its TSPLIB distance rule. The number of facilities is \(\operatorname{round}(\sqrt n)\) bounded by 2 and 5, and by the number of nodes.
+    Each local geometric TSPLIB instance with \(n \le 300\) becomes a complete graph weighted by its TSPLIB distance rule. The number of facilities is \(p = 5\).
     """)
 
 
@@ -67,21 +63,14 @@ def _():
 
 @app.cell
 def _(paths, settings):
-    rows = []
-
     _progress = mo.status.progress_bar(paths, title="Reoptimizing perturbed instances")
 
-    for _offset, _path in enumerate(_progress):
-        rows.extend(benchmark_reoptimization(
-            _path,
+    rows, aggregate = run_reoptimization(
+        _progress,
 
-            best_known_cost  =None    ,
-            settings         =settings,
-            perturbation_seed=settings.seed + _offset,
-            prepare_instance =pmedian_solver_input   ,
-        ))
-
-    aggregate = aggregate_reoptimization(rows)
+        settings        =settings            ,
+        prepare_instance=pmedian_solver_input,
+    )
     return aggregate, rows
 
 
