@@ -9,8 +9,6 @@ from statistics  import fmean , pstdev
 from dataclasses import asdict, dataclass
 from tempfile    import TemporaryDirectory
 
-from .orlibrary import load_instance
-
 
 def _instance_dimensions(path: Path) -> tuple[int, int]:
     with path.open() as file:
@@ -68,7 +66,8 @@ def benchmark_mip(
 ) -> dict:
     """Run the exact MIP for one instance"""
 
-    from .mip import solve_pmedian_mip
+    from .orlibrary import load_instance
+    from .mip       import solve_pmedian_mip
 
     row = MipBenchmarkRow(path.stem, best_known_value)
 
