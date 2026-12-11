@@ -147,13 +147,12 @@ def load_edge_weights(path: Path) -> np.ndarray:
 
 
 @contextmanager
-def pmedian_solver_input(path: Path) -> Iterator[Path]:
+def pmedian_solver_input(path: Path, p: int = 5) -> Iterator[Path]:
     """Write a temporary complete graph in the format expected by pymedian"""
 
     weights = load_edge_weights(path)
 
     n = len(weights)
-    p = min(n, max(2, min(5, round(sqrt(n)))))
 
     with TemporaryDirectory(prefix="tsplib-") as temporary:
         target = Path(temporary) / f"{path.stem}.txt"
