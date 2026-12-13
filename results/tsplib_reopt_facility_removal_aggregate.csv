@@ -1,0 +1,7 @@
+variant,instances,solved_instances,optimal_instances,mean_replacement_candidate_count,mean_candidate_facility_fraction,mean_total_variant_seconds,mean_full_pipeline_seconds,mean_degradation_vs_exact_pct,mean_gap_to_forbidden_baseline_pct
+baseline,44,44,44,133.568,0.988,1.384,9.023,0.315,0.000
+max_p_cut,44,43,43,26.886,0.233,0.152,7.788,0.582,0.273
+highest_k_core,44,44,44,5.705,0.095,0.030,7.669,7.889,7.537
+densest_subgraph,44,38,38,3.114,0.073,0.020,7.657,9.895,9.575
+k_core_densest_union,44,44,44,5.705,0.095,0.028,7.667,7.889,7.537
+community,44,44,44,4.977,0.090,0.025,7.665,7.290,6.941
