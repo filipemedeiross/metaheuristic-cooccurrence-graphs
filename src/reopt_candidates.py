@@ -35,6 +35,18 @@ VARIANT_NAMES = (
 
 
 @dataclass(frozen=True)
+class ReoptSearchSettings:
+    restarts: int   = 8
+    max_iter: int   = 25
+    factor  : float = 1.0
+
+    top_fraction: float = 0.10
+    cut_restarts: int   = 10
+    cut_max_iter: int   = 1000
+    seed        : int   = 42
+
+
+@dataclass(frozen=True)
 class ReoptVariant:
     allowed_facilities: tuple[int            , ...] | None = None
     partition_groups  : tuple[tuple[int, ...], ...] | None = None
@@ -42,8 +54,9 @@ class ReoptVariant:
 
 @dataclass(frozen=True)
 class ReoptCandidates:
-    variants       : dict [str, ReoptVariant]
-    best_facilities: tuple[int, ...         ]
+    variants       : dict [str           , ReoptVariant]
+    best_facilities: tuple[int           , ...]
+    communities    : tuple[frozenset[int], ...]
 
     memory_size              : int
     top_solution_count       : int
@@ -114,8 +127,9 @@ def extract_reopt_candidates(
     frequencies     = elite.matrix.sum(axis=0)
     frequency_order = np   .argsort   (-frequencies, stable=True)
 
-    community = max(
-        detect_communities(graph, weight="weight"),
+    communities = tuple(detect_communities(graph, weight="weight"))
+    community   = max  (
+        communities,
 
         key=lambda nodes: (len(nodes & best), len(nodes), -min(nodes)),
     )
@@ -143,7 +157,8 @@ def extract_reopt_candidates(
     }
 
     return ReoptCandidates(
-        variants=variants,
+        variants   =variants   ,
+        communities=communities,
 
         best_facilities   =tuple(sorted(best)),
         memory_size       =len  (memory      ),
