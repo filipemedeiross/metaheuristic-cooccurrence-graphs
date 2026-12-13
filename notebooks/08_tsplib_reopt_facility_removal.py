@@ -78,7 +78,24 @@ def _(paths, settings):
 @app.cell(hide_code=True)
 def _(aggregate, rows):
     if os.getenv("FACREM_SAVE_RESULTS_CSV", "1") != "0":
-        save_reoptimization_results(rows, aggregate, root / "results", prefix="tsplib_reopt_facility_removal")
+        save_reoptimization_results(
+            rows            ,
+            aggregate       ,
+            root / "results",
+
+            prefix             ="tsplib_reopt_facility_removal",
+            raw_exclude_columns=(
+                "replacement_candidates"       ,
+                "fixed_facilities"             ,
+                "metaheuristic_best_facilities",
+                "candidate_facility_count"     ,
+                "removed_facility"             ,
+                "replacement_facility"         ,
+                "removed_facility_position"    ,
+                "total_variant_seconds"        ,
+            ),
+            aggregate_exclude_columns=("mean_full_pipeline_seconds",),
+        )
 
     result_tables(rows, aggregate)
 
