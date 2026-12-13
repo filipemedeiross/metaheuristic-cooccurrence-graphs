@@ -325,11 +325,15 @@ def save_reoptimization_results(
 
     *,
 
-    prefix: str,
+    prefix                   : str,
+    raw_exclude_columns      : tuple[str, ...] = (),
+    aggregate_exclude_columns: tuple[str, ...] = (),
 ) -> None:
     """Write the per-instance runs and variant aggregate with fixed decimal precision"""
 
-    exclude = () if any(row["error_message"] for row in rows) else ("error_message",)
+    exclude = raw_exclude_columns
+    if not any(row["error_message"] for row in rows):
+        exclude += ("error_message",)
 
     save_results(
         rows                                  ,
@@ -339,4 +343,10 @@ def save_reoptimization_results(
         float_precision=3      ,
     )
 
-    save_results(aggregate, output_directory / f"{prefix}_aggregate.csv", float_precision=3)
+    save_results(
+        aggregate                                   ,
+        output_directory / f"{prefix}_aggregate.csv",
+
+        exclude_columns=aggregate_exclude_columns,
+        float_precision=3,
+    )

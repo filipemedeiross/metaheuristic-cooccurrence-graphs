@@ -142,7 +142,10 @@ def _solve_replacement(
 
 
 def _replacement_pools(
-    candidates: ReoptCandidates, n: int, removed: int
+    candidates: ReoptCandidates,
+    n         : int,
+    removed   : int,
+    fixed     : tuple[int, ...],
 ) -> dict[str, Iterable[int]]:
     return {
         "baseline" : range(n),
@@ -152,10 +155,9 @@ def _replacement_pools(
             for group   in candidates.variants["max_p_cut"].partition_groups
             if  removed in group
         ),
-        "community" : next(
-            group
-            for group   in candidates.communities
-            if  removed in group
+        "community" : max(
+            candidates.communities,
+            key=lambda group: (len(group.intersection(fixed)), len(group), -min(group)),
         ),
 
         **{
@@ -221,7 +223,7 @@ def benchmark_facility_removal(
         )
 
         common.metaheuristic_best_facilities = best
-        common.metaheuristic_best_cost       = summary["tspmed_cost"]
+        common.metaheuristic_best_cost       = int(summary["tspmed_cost"])
 
         exact = solve_pmedian_mip(
             distances,
@@ -267,7 +269,7 @@ def benchmark_facility_removal(
             seed        =settings.seed        ,
         )
 
-        pools    = _replacement_pools(candidates, n, removed)
+        pools    = _replacement_pools(candidates, n, removed, common.fixed_facilities)
         finished = perf_counter      ()
 
         common.structure_extraction_runtime_seconds = finished - structure_started
