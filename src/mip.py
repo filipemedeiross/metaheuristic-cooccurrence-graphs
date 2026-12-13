@@ -32,8 +32,11 @@ def solve_pmedian_mip(
     initial_facilities: Sequence[int          ] | None = None,
     allowed_facilities: Sequence[int          ] | None = None,
     partition_groups  : Sequence[Sequence[int]] | None = None,
+
+    fixed_facilities  : Sequence[int]        = ()  ,
+    relative_gap      : float         | None = None,
 ) -> MipResult:
-    """Choose p facilities, optionally restricting candidates and opening one per group"""
+    """Choose p facilities with optional candidate, fixed, and partition restrictions"""
 
     build_start = perf_counter()
 
@@ -72,7 +75,11 @@ def solve_pmedian_mip(
         facility : column
         for column, facility in enumerate(candidates)
     }
-    candidate_count    = len(candidates)
+    candidate_count = len(candidates)
+
+    fixed = {int(facility) for facility in fixed_facilities}
+    if len(fixed) > p or not fixed <= column_by_facility.keys():
+        raise ValueError("Fixed facilities must be candidates and number at most p.")
 
     model = highspy.Highs()
 
@@ -80,10 +87,19 @@ def solve_pmedian_mip(
     model.setOptionValue("threads"    , 1    )
     model.setOptionValue("time_limit" , float(time_limit_seconds))
 
+    if relative_gap is not None:
+        gap_status = model.setOptionValue("mip_rel_gap", relative_gap)
+
+        if gap_status != highspy.HighsStatus.kOk:
+            raise ValueError("HiGHS rejected the relative MIP gap.")
+
     opened = model.addBinaries(candidate_count)
 
     model.addConstr            (model.qsum(opened) == p       )
     model.changeObjectiveOffset(float(costs.min(axis=1).sum()))
+
+    for facility in sorted(fixed):
+        model.addConstr(opened[column_by_facility[facility]] == 1)
 
     group_columns = []
 
@@ -118,6 +134,9 @@ def solve_pmedian_mip(
             not     start_facilities    <= column_by_facility.keys()
         ):
             raise ValueError("The start must contain p distinct candidate facilities.")
+
+        if not fixed <= start_facilities:
+            raise ValueError("The start must contain all fixed facilities.")
 
         initial = [
             column_by_facility[j]
@@ -186,6 +205,9 @@ def solve_pmedian_mip(
 
         facilities = tuple(candidates[j] for j in selected     )
         objective  = float(costs[:, selected].min(axis=1).sum())
+
+        if not fixed <= set(facilities):
+            raise ValueError("HiGHS did not open all fixed facilities.")
 
         if not isclose(objective, model.getObjectiveValue(), rel_tol=1e-9, abs_tol=1e-4):
             raise ValueError("HiGHS objective differs from the cost of the open facilities.")

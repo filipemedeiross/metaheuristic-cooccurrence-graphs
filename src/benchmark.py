@@ -2,12 +2,13 @@
 
 import csv
 
-from pathlib     import Path
-from collections import defaultdict
-from time        import perf_counter
-from statistics  import fmean , pstdev
-from dataclasses import asdict, dataclass
-from tempfile    import TemporaryDirectory
+from pathlib         import Path
+from collections.abc import Iterable
+from collections     import defaultdict
+from time            import perf_counter
+from statistics      import fmean , pstdev
+from dataclasses     import asdict, dataclass
+from tempfile        import TemporaryDirectory
 
 
 def _instance_dimensions(path: Path) -> tuple[int, int]:
@@ -22,6 +23,16 @@ def _gap_percent(cost: float | None, reference: int | None) -> float | None:
         return None
 
     return 100 * (cost - reference) / reference
+
+
+def mean_available(values: Iterable[float | None]) -> float | None:
+    available = [
+        value
+        for value in     values
+        if  value is not None
+    ]
+
+    return fmean(available) if available else None
 
 
 @dataclass
