@@ -1,7 +1,6 @@
 """Run and summarize p-median reoptimization on perturbed graphs"""
 
 from pathlib     import Path
-from statistics  import fmean
 from collections import defaultdict
 from time        import perf_counter
 from dataclasses import dataclass, asdict, replace
@@ -13,23 +12,22 @@ import numpy as np
 
 from pymedian import solve_pmedian
 
-from .mip              import solve_pmedian_mip
-from .pmedian_graph    import load_perturbed_distances
-from .benchmark        import _gap_percent , save_results
-from .reopt_candidates import VARIANT_NAMES, ReoptVariant, extract_reopt_candidates
+from .mip           import solve_pmedian_mip
+from .pmedian_graph import load_perturbed_distances
+from .benchmark     import _gap_percent, mean_available, save_results
+
+from .reopt_candidates import (
+    ReoptSearchSettings,
+    ReoptVariant       ,
+
+    VARIANT_NAMES,
+
+    extract_reopt_candidates,
+)
 
 
 @dataclass(frozen=True)
-class ReoptimizationSettings:
-    restarts: int   = 8
-    max_iter: int   = 25
-    factor  : float = 1.0
-
-    top_fraction: float = 0.10
-    cut_restarts: int   = 10
-    cut_max_iter: int   = 1000
-    seed        : int   = 42
-
+class ReoptimizationSettings(ReoptSearchSettings):
     perturbation_delta: float = 0.10
     affected_fraction : float = 0.10
     time_limit_seconds: float = 400
@@ -248,12 +246,6 @@ def benchmark_reoptimization(
     return [asdict(row) for row in rows]
 
 
-def _mean(values):
-    available = [value for value in values if value is not None]
-
-    return fmean(available) if available else None
-
-
 def aggregate_reoptimization(rows: list[dict]) -> list[dict]:
     """Summarize candidate sizes, solution quality and MIP time for each variant"""
 
@@ -282,11 +274,11 @@ def aggregate_reoptimization(rows: list[dict]) -> list[dict]:
             "solved_instances" : sum( row["objective_value"] is not None for row in runs ),
 
             **{
-                output : _mean(row[column] for row in runs)
+                output : mean_available(r[column] for r in runs)
                 for output, column in metrics.items()
             },
 
-            "mean_total_variant_seconds" : _mean(
+            "mean_total_variant_seconds" : mean_available(
                 row["model_build_seconds"] + row["solve_seconds"]
                 for row in runs
                 if  row["model_build_seconds"] is not None and row["solve_seconds"] is not None
