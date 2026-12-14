@@ -34,7 +34,6 @@ class TrajectoryAnalysis:
     distances  : np.ndarray
     completion : SwapCompletion
     costs      : np.ndarray
-    full_costs : np.ndarray
 
     original : MemoryStructure
     completed: MemoryStructure
@@ -124,17 +123,10 @@ def analyze_trajectories(
         )
 
         if not original or any(
-            len(set(solution)) != p or len(solution) != p or solution[0] < 0 or solution[-1] >= n
-            for solution in original
+            len(set(s)) != p or len(s) != p or s[0] < 0 or s[-1] >= n
+            for s in original
         ):
             raise ValueError("Fixed solutions must select p distinct in-range facilities.")
-
-        full_costs = np.array(
-            [
-                cost(solution)
-                for solution in original
-            ]
-        )
     else:
         with pmedian_solver_input(path, p, weights=distances) as solver_path:
             _, details = solve_pmedian(
@@ -156,8 +148,6 @@ def analyze_trajectories(
 
         if not details["long_term_memory"]:
             priced = [min(priced, key=lambda record: record["cost"])]
-
-        full_costs = np.array([record["cost"] for record in priced])
 
         elite = select_elite_memory(priced, top_fraction)
 
@@ -193,7 +183,6 @@ def analyze_trajectories(
         distances  ,
         completion ,
         costs      ,
-        full_costs ,
         before     ,
         after      ,
     )
@@ -246,38 +235,17 @@ def trajectory_rows(analysis: TrajectoryAnalysis) -> list[dict]:
     ]
 
 
-def cost_outliers(analysis: TrajectoryAnalysis) -> tuple[dict, list[dict]]:
-    """Check completed-memory Tukey outliers against the full solver cost range"""
+def cost_outliers(analysis: TrajectoryAnalysis) -> dict[str, int | float]:
+    """Summarize Tukey outliers in the completed memory"""
 
-    q1, q3 = np.quantile(analysis.costs, (0.25, 0.75))
-    margin = 1.5 * (q3 - q1)
+    costs = analysis.costs
 
-    lower    = q1 - margin
-    upper    = q3 + margin
-    full_min = int(analysis.full_costs.min())
-    full_max = int(analysis.full_costs.max())
+    q1, q3 = np.quantile(costs, (0.25, 0.75))
+    margin = 1.5    *   (q3 - q1)
 
-    outliers = []
-    for index in np.flatnonzero((analysis.costs < lower) | (analysis.costs > upper)):
-        cost = int(analysis.costs[index])
-
-        outliers.append({
-            "Solution" : f"S{index + 1}",
-            "Cost"     : cost           ,
-
-            "Origin"            : "Original" if index < analysis.completion.original_count else "Trajectory",
-            "Facilities"        : to_one_based(analysis.completion.solutions[index])                        ,
-            "Lower fence"       : float(lower),
-            "Upper fence"       : float(upper),
-            "Within full range" : full_min <= cost <= full_max,
-        })
+    count = int(np.count_nonzero((costs < q1 - margin) | (costs > q3 + margin)))
 
     return {
-        "Completed memory size" : len  (analysis.costs),
-        "Outliers"              : len  (outliers      ),
-        "Outliers (%)"          : round(100 * len(outliers) / len(analysis.costs), 2),
-
-        "Full memory min cost" : full_min,
-        "Full memory max cost" : full_max,
-        "Outside full range"   : sum(not row["Within full range"] for row in outliers),
-    }, outliers
+        "Outliers"     : count,
+        "Outliers (%)" : round(100 * count / len(costs), 2),
+    }
