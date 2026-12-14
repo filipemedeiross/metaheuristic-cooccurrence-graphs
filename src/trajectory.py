@@ -200,21 +200,19 @@ def analyze_trajectories(
 
 
 def connectivity_rows(analysis: TrajectoryAnalysis) -> list[dict]:
-    """Compare swap-graph connectivity, costs and weighted cut quality"""
+    """Compare swap-graph connectivity and maximum costs"""
 
     completion = analysis.completion
 
     rows = []
-    for name, graph, costs, structure in (
-        ("Original" , completion.original_graph , analysis.original_costs, analysis.original ),
-        ("Completed", completion.completed_graph, analysis.costs         , analysis.completed),
+    for name, graph, costs in (
+        ("Original" , completion.original_graph , analysis.original_costs),
+        ("Completed", completion.completed_graph, analysis.costs         ),
     ):
         sizes = [
             len(component)
             for component in nx.connected_components(graph)
         ]
-
-        best_groups = {structure.labels[facility] for facility in structure.best} - {-1}
 
         rows.append({
             "Memory" : name,
@@ -225,11 +223,7 @@ def connectivity_rows(analysis: TrajectoryAnalysis) -> list[dict]:
             "Largest component"  : max(sizes),
             "Smallest component" : min(sizes),
 
-            "Min cost"             : int  (costs.min   ()     ),
-            "Median cost"          : float(np   .median(costs)),
-            "Max cost"             : int  (costs.max   ()     ),
-            "Cut weight (%)"       : round(100 * structure.cut_share, 2),
-            "Groups covering best" : len  (best_groups                 ),
+            "Max cost" : int(costs.max()),
         })
 
     return rows

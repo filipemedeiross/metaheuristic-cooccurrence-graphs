@@ -199,9 +199,9 @@ def plot_induced_comparison(analysis: TrajectoryAnalysis, facilities: Solution) 
 
         positions.update(zip(nodes, centered))
 
-    figure = Figure(figsize=(10, 6.8), layout="constrained")
+    figure = Figure(figsize=(10, 8.8), layout="constrained")
 
-    graphs, matrices = figure.subplots(2, 2, height_ratios=(2, 3))
+    graphs, matrices = figure.subplots(2, 2, height_ratios=(3, 4))
 
     vmax = analysis.completed.adjacency[index].max()
     for graph_axis, matrix_axis, memory, name in zip(
@@ -221,6 +221,9 @@ def plot_induced_comparison(analysis: TrajectoryAnalysis, facilities: Solution) 
         _draw_facility_graph(
             graph_axis, graph, positions, memory, f"{name} · Components {count}"
         )
+
+        graph_axis.set_aspect    ("auto")
+        graph_axis.set_box_aspect(0.65  )
 
         heatmap(
             memory.adjacency[index],
