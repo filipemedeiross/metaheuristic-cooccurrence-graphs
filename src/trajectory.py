@@ -217,8 +217,6 @@ def connectivity_rows(analysis: TrajectoryAnalysis) -> list[dict]:
         rows.append({
             "Memory" : name,
 
-            "Solutions"          : len(costs),
-            "Swap edges"         : graph.number_of_edges(),
             "Components"         : len(sizes),
             "Largest component"  : max(sizes),
             "Smallest component" : min(sizes),
@@ -240,8 +238,7 @@ def trajectory_rows(analysis: TrajectoryAnalysis) -> list[dict]:
             "Added"   : step.added   + 1,
             "Cost"    : int(analysis.costs[step.target]),
 
-            "Swaps to goal" : step.remaining_swaps,
-            "Facilities"    : to_one_based(
+            "Facilities" : to_one_based(
                 analysis.completion.solutions[step.target]
             ),
         }
