@@ -5,6 +5,7 @@ from collections.abc import Iterable, Sequence
 import numpy             as np
 import matplotlib.pyplot as plt
 
+from matplotlib.axes   import Axes
 from matplotlib.figure import Figure
 from numpy     .typing import ArrayLike
 
@@ -14,7 +15,12 @@ def heatmap(
     title  : str      ,
 
     facilities      : Sequence[int] | None = None,
-    best_facilities : Iterable[int] = ()         ,
+    best_facilities : Iterable[int]        = ()  ,
+
+    *,
+
+    ax  : Axes  | None = None,
+    vmax: float | None = None,
 ) -> Figure:
     """Plot co-occurrence counts, marking best-solution facilities with ``*``"""
 
@@ -26,7 +32,10 @@ def heatmap(
     size    = len  (values)
     indices = range(size  ) if facilities is None else facilities
 
-    figure, axis = plt.subplots(figsize=(8, 6), layout="constrained")
+    if ax is None:
+        figure, axis = plt.subplots (figsize=(8, 6), layout="constrained")
+    else:
+        figure, axis = ax.get_figure(), ax
 
     axis.set_title(title)
 
@@ -50,6 +59,7 @@ def heatmap(
 
         cmap         ="YlOrRd" ,
         interpolation="nearest",
+        vmax         =vmax     ,
     )
 
     figure.colorbar(image, ax=axis, label="Co-occurrence count")

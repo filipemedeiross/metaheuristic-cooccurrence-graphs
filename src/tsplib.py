@@ -77,8 +77,8 @@ def select_geometric_instances(
     return [path for _, _, path in sorted(instances)[:limit]]
 
 
-def load_edge_weights(path: Path) -> np.ndarray:
-    """Compute symmetric integer TSPLIB weights in node ID order"""
+def load_geometric_data(path: Path) -> tuple[np.ndarray, np.ndarray]:
+    """Return plot coordinates and direct TSPLIB weights in node ID order"""
 
     with path.open(encoding="latin-1") as file:
         header, first_section = _read_header(file)
@@ -119,7 +119,9 @@ def load_edge_weights(path: Path) -> np.ndarray:
     if kind == "GEO":
         degrees = np.trunc(coords)
 
-        lat, lon = (3.141592 / 180 * (degrees + (coords - degrees) * 5 / 3)).T
+        decimal_degrees = degrees + (coords - degrees) * 5 / 3
+        lat, lon        = (3.141592 / 180 * decimal_degrees).T
+        coords          = decimal_degrees[:, ::-1]
 
         q1 = np.cos(lon[:, None] - lon)
         q2 = np.cos(lat[:, None] - lat)
@@ -143,14 +145,23 @@ def load_edge_weights(path: Path) -> np.ndarray:
 
     np.fill_diagonal(weights, 0)
 
-    return weights
+    return coords, weights
+
+
+def load_edge_weights(path: Path) -> np.ndarray:
+    """Compute symmetric integer TSPLIB weights in node ID order"""
+
+    return load_geometric_data(path)[1]
 
 
 @contextmanager
-def pmedian_solver_input(path: Path, p: int = 5) -> Iterator[Path]:
+def pmedian_solver_input(
+    path: Path, p: int = 5, *, weights: np.ndarray | None = None
+) -> Iterator[Path]:
     """Write a temporary complete graph in the format expected by pymedian"""
 
-    weights = load_edge_weights(path)
+    if weights is None:
+        weights = load_edge_weights(path)
 
     n = len(weights)
 
