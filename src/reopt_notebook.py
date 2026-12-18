@@ -48,13 +48,21 @@ def facility_removal_settings_from_environment() -> FacilityRemovalSettings:
     )
 
 
-def result_tables(rows: list[dict], aggregate: list[dict]):
+def result_tables(
+    rows     : list[dict],
+    aggregate: list[dict],
+    by_group : list[dict] | None = None,
+):
     tables = {}
 
     for label, data in (
         ("By variant"             , aggregate),
+        ("By class and variant"   , by_group ),
         ("By instance and variant", rows     ),
     ):
+        if data is None:
+            continue
+
         columns = list(data[0])
 
         if "error_message" in columns and not any(row["error_message"] for row in data):
@@ -67,7 +75,7 @@ def result_tables(rows: list[dict], aggregate: list[dict]):
             page_size      =10     ,
             visible_columns=columns,
             format_mapping ={
-                column: "{:.3f}"
+                column : "{:.3f}"
                 for column in columns
                 if  any(isinstance(row[column], float) for row in data)
             },

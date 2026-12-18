@@ -62,7 +62,7 @@ def build_solution_swap_graph(solutions: Sequence[Sequence[int]]) -> nx.Graph:
     return graph
 
 
-def _component_tree(graph: nx.Graph, solutions: Sequence[Solution]) -> nx.Graph:
+def _component_graph(graph: nx.Graph, solutions: Sequence[Solution]) -> nx.Graph:
     components = [sorted(component) for component in nx.connected_components(graph)]
     facilities = [set   (solution ) for solution  in solutions                     ]
 
@@ -86,7 +86,7 @@ def _component_tree(graph: nx.Graph, solutions: Sequence[Solution]) -> nx.Graph:
             target=target  ,
         )
 
-    return nx.minimum_spanning_tree(links)
+    return links
 
 
 def _greedy_path(
@@ -115,9 +115,14 @@ def _greedy_path(
 
 
 def complete_swap_memory(
-    solutions: Sequence[Sequence[int]], cost: Callable[[Solution], float]
+    solutions: Sequence[Sequence[int]    ],
+    cost     : Callable[[Solution], float],
+
+    *,
+
+    pairwise: bool = False,
 ) -> SwapCompletion:
-    """Link closest components along a minimum spanning tree, reusing shared solutions"""
+    """Link the closest solutions along an MST or between every pair of components"""
 
     original = tuple(
         tuple(
@@ -140,8 +145,12 @@ def complete_swap_memory(
         for index, solution in enumerate(original)
     }
 
+    links = _component_graph(original_graph, original)
+    if not pairwise:
+        links = nx.minimum_spanning_tree(links)
+
     steps = []
-    for _, _, edge in _component_tree(original_graph, original).edges(data=True):
+    for _, _, edge in links.edges(data=True):
         source, target = edge["source"], edge["target"]
 
         for solution, removed, added, remaining in _greedy_path(original[source], original[target], cost):
