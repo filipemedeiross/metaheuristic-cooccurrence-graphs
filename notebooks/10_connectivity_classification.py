@@ -104,7 +104,7 @@ def classify(path, *, top_fraction, **solver_options):
 
         "Best coverage (%)" : round(100 * float(coverage.mean(axis=1).max()), 2),
         "K"                 : len  (references                                 ),
-        "Class"             : "WORK" if len(references) == 1 else "NOT WORK",
+        "Class"             : "WORK" if len(references) == 1 else "NOT WORK"    ,
     }
 
     maps = [
@@ -290,7 +290,7 @@ def _(tsplib):
 
 @app.cell(hide_code=True)
 def _():
-    run_all = mo.ui.run_button(label="Classify both libraries")
+    run_all = mo.ui.switch(value=True, label="Classify both libraries")
 
     mo.vstack([
         mo.md("""
@@ -305,8 +305,21 @@ def _():
     return (run_all,)
 
 
+@app.function
+def classification_table(library, rows):
+    work     = sum(row["Class"] == "WORK" for row in rows)
+    not_work = len(rows) - work
+
+    return mo.vstack([
+        mo.md(f"### {library}"                            ),
+        mo.md(f"**{work} WORK** · **{not_work} NOT WORK**"),
+
+        mo.ui.table(rows, selection=None, pagination=False),
+    ])
+
+
 @app.cell
-def _(or_paths, references, run_all, settings, ts_paths):
+def _(references, run_all, settings, ts_paths):
     mo.stop(not run_all.value)
 
     ts_rows = [
@@ -317,35 +330,28 @@ def _(or_paths, references, run_all, settings, ts_paths):
         )
         for path in mo.status.progress_bar(ts_paths, title="TSPLIB")
     ]
+    return (ts_rows,)
+
+
+@app.cell(hide_code=True)
+def _(ts_rows):
+    classification_table("TSPLIB", ts_rows)
+
+
+@app.cell
+def _(or_paths, run_all, settings):
+    mo.stop(not run_all.value)
 
     or_rows = [
         classify(path, **settings)[0]
         for path in mo.status.progress_bar(or_paths, title="OR-Library")
     ]
-    return or_rows, ts_rows
+    return (or_rows,)
 
 
 @app.cell(hide_code=True)
-def _(or_rows, ts_rows):
-    _tabs        = {}
-    class_counts = {}
-
-    for _library, _rows in (
-        ("TSPLIB"    , ts_rows),
-        ("OR-Library", or_rows),
-    ):
-        _work     = sum(row["Class"] == "WORK" for row in _rows)
-        _not_work = len(_rows) - _work
-
-        class_counts[_library] = (_work, _not_work)
-
-        _tabs[_library] = mo.vstack([
-            mo.md(f"**{_work} WORK** · **{_not_work} NOT WORK**"),
-
-            mo.ui.table(_rows, selection=None, page_size=15),
-        ])
-
-    mo.ui.tabs(_tabs)
+def _(or_rows):
+    classification_table("OR-Library", or_rows)
 
 
 if __name__ == "__main__":
