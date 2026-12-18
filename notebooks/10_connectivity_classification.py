@@ -26,7 +26,7 @@ with app.setup:
     from src.cooccurrence import select_elite_memory
     from src.orlibrary    import load_instance      , select_instances
     from src.voronoi      import minimum_cover      , voronoi_coverage
-    from src.tsplib       import load_geometric_data, pmedian_solver_input
+    from src.tsplib       import load_geometric_data, pmedian_solver_input, select_geometric_instances
 
 
 @app.cell(hide_code=True)
@@ -201,7 +201,7 @@ def plot_case(row, data):
         layout ="constrained"         ,
     )
 
-    fig.suptitle(f"{row['Instance']}   ·   {row['Class']}   ·   K = {row['K']}", weight="bold")
+    fig.suptitle(f"{row['Instance']} · {row['Class']} · K = {row['K']}", weight="bold")
 
     axes = fig.subplots(
         2        ,
@@ -282,18 +282,10 @@ def _(references):
 
 
 @app.cell
-def _():
-    names = """
-        a280 ali535 att48 att532 berlin52 bier127 burma14 ch130 ch150 d198
-        d493 d657 eil101 fl417 gr137 gr202 gr229 gr431 gr666 gr96 kroA100
-        kroA150 kroA200 kroB100 kroB150 kroB200 kroC100 kroD100 kroE100
-        lin105 lin318 p654 pcb442 pr107 pr124 pr136 pr144 pr152 pr226 pr264
-        pr299 pr439 pr76 rat195 rat575 rat783 rat99 rd100 rd400 st70 ts225
-        u159 u574 u724 ulysses16 ulysses22
-    """.split()
-
-    or_paths = select_instances(root / "instances" / "or")
-    return names, or_paths
+def _(tsplib):
+    ts_paths = select_geometric_instances(tsplib, max_dimension=300)
+    or_paths = select_instances          (root / "instances" / "or")
+    return or_paths, ts_paths
 
 
 @app.cell(hide_code=True)
@@ -301,10 +293,11 @@ def _():
     run_all = mo.ui.run_button(label="Classify both libraries")
 
     mo.vstack([
-        mo.md(f"""
+        mo.md("""
         ## FULL CLASSIFICATION
 
-        TSPLIB uses **p = 5** and reuse the twelve results above and keep the tables in memory.
+        The TSPLIB set includes the local geometric instances with at most 300 nodes.
+        It uses **p = 5** and reuses results for any of those instances already evaluated above.
         """),
 
         run_all,
@@ -313,14 +306,16 @@ def _():
 
 
 @app.cell
-def _(names, or_paths, references, run_all, settings, tsplib):
+def _(or_paths, references, run_all, settings, ts_paths):
     mo.stop(not run_all.value)
 
     ts_rows = [
-        references[name][0]
-        if   name in references
-        else classify(tsplib / f"{name}.tsp", **settings)[0]
-        for  name in mo.status.progress_bar(names, title="TSPLIB")
+        (
+            references[path.stem][0]
+            if   path.stem in references
+            else classify(path, **settings)[0]
+        )
+        for path in mo.status.progress_bar(ts_paths, title="TSPLIB")
     ]
 
     or_rows = [
@@ -332,16 +327,20 @@ def _(names, or_paths, references, run_all, settings, tsplib):
 
 @app.cell(hide_code=True)
 def _(or_rows, ts_rows):
-    _tabs = {}
+    _tabs        = {}
+    class_counts = {}
 
     for _library, _rows in (
         ("TSPLIB"    , ts_rows),
         ("OR-Library", or_rows),
     ):
-        _work = sum(row["K"] == 1 for row in _rows)
+        _work     = sum(row["Class"] == "WORK" for row in _rows)
+        _not_work = len(_rows) - _work
+
+        class_counts[_library] = (_work, _not_work)
 
         _tabs[_library] = mo.vstack([
-            mo.md(f"**{_work} WORK** · **{len(_rows) - _work} NOT WORK**"),
+            mo.md(f"**{_work} WORK** · **{_not_work} NOT WORK**"),
 
             mo.ui.table(_rows, selection=None, page_size=15),
         ])
