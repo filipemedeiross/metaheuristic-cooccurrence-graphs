@@ -4,7 +4,6 @@ from pathlib         import Path
 from random          import Random
 from collections.abc import Iterable
 
-from statistics  import median
 from collections import defaultdict
 from time        import perf_counter
 from functools   import lru_cache, cache
@@ -410,8 +409,8 @@ def _class_metrics(runs: list[dict]) -> dict:
             if  r["instance_group"] == group
         ]
 
-        solved[f"solved_reoptimization_instances_{suffix}"] = sum           (r["status"                 ] == "OPTIMAL" for r in subset)
-        gaps  [f"mean_gap_to_baseline_percent_{suffix}"   ] = mean_available(r["gap_to_baseline_percent"]              for r in subset)
+        solved[f"solved_{suffix}"  ] = sum           (r["status"                 ] == "OPTIMAL" for r in subset)
+        gaps  [f"mean_gap_{suffix}"] = mean_available(r["gap_to_baseline_percent"]              for r in subset)
 
     return solved | gaps
 
@@ -454,18 +453,14 @@ def aggregate_variants(
             "source_instances"         : len({r["instance"] for r in runs}),
             "reoptimization_instances" : len(                        runs ),
 
-            "solved_reoptimization_instances" : sum(r["status"] == "OPTIMAL"         for r in runs),
-            "infeasible_pools"                : sum(r["status"] == "INFEASIBLE_POOL" for r in runs),
+            "solved_reoptimization_instances" : sum(r["status"] == "OPTIMAL" for r in runs),
 
-            "baseline_hits"                  : gaps.count(0),
-            "mean_gap_to_baseline_percent"   : mean_available(gaps              ),
-            "median_gap_to_baseline_percent" : median        (gaps              ) if gaps else None,
-            "max_gap_to_baseline_percent"    : max           (gaps, default=None),
+            "baseline_hits"                : gaps.count    (0   ),
+            "mean_gap_to_baseline_percent" : mean_available(gaps),
 
             **{
                 f"mean_{metric}" : mean_available(r[metric] for r in runs)
                 for metric in (
-                    "degradation_vs_reference_percent",
                     "candidate_facility_count"        ,
                     "candidate_facility_fraction"     ,
                     "trajectory_added_solution_count" ,
@@ -482,6 +477,14 @@ def save_experiment(rows: list[dict], prefix: Path):
     aggregate = aggregate_variants(rows)
     by_group  = aggregate_variants(rows, by_group=True)
 
+    raw_exclude = (
+        "reference_source"    ,
+        "reference_facilities",
+        "removal_position"    ,
+        "removed_facility"    ,
+        "replacement_facility",
+    )
+
     for suffix, data in (
         ("raw"              , rows     ),
         ("aggregate"        , aggregate),
@@ -491,7 +494,8 @@ def save_experiment(rows: list[dict], prefix: Path):
             data                                           ,
             prefix.with_name(f"{prefix.name}_{suffix}.csv"),
 
-            float_precision=3,
+            exclude_columns=raw_exclude if suffix == "raw" else (),
+            float_precision=3                                     ,
         )
 
     return aggregate, by_group
