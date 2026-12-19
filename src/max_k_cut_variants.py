@@ -5,10 +5,10 @@ from random          import Random
 from collections.abc import Iterable
 
 from statistics  import median
-from dataclasses import dataclass
 from collections import defaultdict
 from time        import perf_counter
-from functools   import cache, lru_cache
+from functools   import lru_cache, cache
+from dataclasses import dataclass, replace
 
 import numpy    as np
 import networkx as nx
@@ -207,8 +207,11 @@ def _memory_variants(case: Experiment):
                    len(      solutions) - len(original),
         )
 
-    cuts    = {ORIGINAL : cut(original)}
-    guarded = {}
+    cuts          = {ORIGINAL : cut(original)}
+    range_guard   = {}
+    voronoi_guard = {}
+
+    original_cut = replace(cuts[ORIGINAL], fallback=category == "NOT WORK")
 
     fallback = None
     for method in ("mst", "pairwise"):
@@ -219,7 +222,10 @@ def _memory_variants(case: Experiment):
 
         partition = cut(completed)
 
-        cuts[f"max_k_cut_{method}_trajectory"] = partition
+        cuts         [f"max_k_cut_{method}_trajectory"   ] = partition
+        voronoi_guard[f"max_k_cut_{method}_voronoi_guard"] = (
+            partition if category == "WORK" else original_cut
+        )
 
         if any(
             cost(s) > case.memory_max_cost
@@ -244,9 +250,9 @@ def _memory_variants(case: Experiment):
 
             partition = fallback
 
-        guarded[f"max_k_cut_{method}_range_guard"] = partition
+        range_guard[f"max_k_cut_{method}_range_guard"] = partition
 
-    return category, components, patterns, cuts | guarded
+    return category, components, patterns, cuts | range_guard | voronoi_guard
 
 
 def _replacement_pools(
@@ -393,6 +399,27 @@ def benchmark_case(case: Experiment) -> list[dict]:
     return rows
 
 
+def _class_metrics(runs: list[dict]) -> dict:
+    """Report solved counts first, then mean gaps in the same class order"""
+
+    solved = {}
+    gaps   = {}
+
+    for group in ("UNNECESSARY", "WORK", "NOT WORK"):
+        suffix = group.lower().replace(" ", "_")
+
+        subset = [
+            r
+            for r in runs
+            if  r["instance_group"] == group
+        ]
+
+        solved[f"solved_reoptimization_instances_{suffix}"] = sum           (r["status"                 ] == "OPTIMAL" for r in subset)
+        gaps  [f"mean_gap_to_baseline_percent_{suffix}"   ] = mean_available(r["gap_to_baseline_percent"]              for r in subset)
+
+    return solved | gaps
+
+
 def aggregate_variants(
     rows: Iterable[dict],
 
@@ -405,12 +432,20 @@ def aggregate_variants(
     groups = defaultdict(list)
 
     for row in rows:
-        group = row["instance_group"] if by_group else None
+        groups[row["variant"]].append(row)
 
-        groups[group, row["variant"]].append(row)
+    if by_group:
+        return [
+            {
+                "variant" : variant,
+
+                **_class_metrics(runs),
+            }
+            for variant, runs in groups.items()
+        ]
 
     summary = []
-    for (group, variant), runs in groups.items():
+    for variant, runs in groups.items():
         gaps = [
                 r["gap_to_baseline_percent"]
             for r in runs
@@ -418,14 +453,6 @@ def aggregate_variants(
         ]
 
         summary.append({
-            **(
-                {
-                    "instance_group" : group
-                }
-                if   by_group
-                else {}
-            ),
-
             "variant" : variant,
 
             "source_instances"         : len({r["instance"] for r in runs}),
@@ -464,6 +491,11 @@ def save_experiment(rows: list[dict], prefix: Path):
         ("aggregate"        , aggregate),
         ("variant_aggregate", by_group ),
     ):
-        save_results(data, prefix.with_name(f"{prefix.name}_{suffix}.csv"), float_precision=8)
+        save_results(
+            data                                           ,
+            prefix.with_name(f"{prefix.name}_{suffix}.csv"),
+
+            float_precision=3,
+        )
 
     return aggregate, by_group
