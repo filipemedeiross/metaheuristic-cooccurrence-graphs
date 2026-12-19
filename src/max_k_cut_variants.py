@@ -337,11 +337,7 @@ def benchmark_case(case: Experiment) -> list[dict]:
         "structure_seconds" :      structure_seconds,
     }
 
-    positions = (
-        Random(SEED).sample(range(p), min(3, p))
-        if   case.is_or
-        else range(p)
-    )
+    positions = Random(SEED).sample(range(p), min(3, p))
 
     rows = []
     for position in positions:
