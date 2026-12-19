@@ -1,0 +1,11 @@
+variant,solved_reoptimization_instances_unnecessary,solved_reoptimization_instances_work,solved_reoptimization_instances_not_work,mean_gap_to_baseline_percent_unnecessary,mean_gap_to_baseline_percent_work,mean_gap_to_baseline_percent_not_work
+baseline_all_facilities,57,3,60,0.000,0.000,0.000
+max_k_cut_original,57,3,57,0.441,0.418,0.585
+max_k_cut_mst_trajectory,57,3,57,0.441,0.418,0.551
+max_k_cut_pairwise_trajectory,57,3,58,0.441,0.418,0.597
+max_k_cut_mst_range_guard,57,3,57,0.441,0.418,0.551
+max_k_cut_pairwise_range_guard,57,3,58,0.441,0.418,0.597
+max_k_cut_mst_voronoi_guard,57,3,57,0.441,0.418,0.585
+max_k_cut_pairwise_voronoi_guard,57,3,57,0.441,0.418,0.585
+random_original_pool_size,57,3,57,1.471,3.788,0.812
+nearest_original_pool_size,57,3,57,0.000,0.000,0.062
