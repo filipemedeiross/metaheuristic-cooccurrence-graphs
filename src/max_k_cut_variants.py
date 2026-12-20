@@ -392,8 +392,8 @@ def benchmark_case(case: Experiment) -> list[dict]:
         "elite_size"               : len(case.elite.matrix),
 
         "reference_source"      : "exact_optimum" if case.is_or else "metaheuristic_best_solution",
-        "reference_cost"        : reference_cost                        ,
-        "reference_facilities":  " ".join(str(i + 1) for i in reference),
+        "reference_cost"        : reference_cost                          ,
+        "reference_facilities"  :  " ".join(str(i + 1) for i in reference),
 
         "search_seconds"    : case.search_seconds   ,
         "reference_seconds" : case.reference_seconds,
