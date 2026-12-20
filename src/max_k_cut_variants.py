@@ -18,8 +18,8 @@ from .orlibrary import load_instance
 from .mip       import solve_pmedian_mip
 from .partition import max_p_cut_local_search
 from .voronoi   import count_voronoi_patterns
-from .tsplib    import load_edge_weights, pmedian_solver_input
-from .benchmark import _gap_percent     , mean_available      , save_results
+from .tsplib    import load_geometric_data, pmedian_solver_input
+from .benchmark import _gap_percent       , mean_available      , save_results
 
 from .swap_trajectories import Solution   , complete_swap_memory
 from .cooccurrence      import EliteMemory, cooccurrence_matrix , select_elite_memory
@@ -44,6 +44,11 @@ class Experiment:
     search_seconds   : float
     reference_seconds: float
     is_or            : bool
+    coordinates      : np.ndarray | None = None
+
+    @property
+    def reference_cost(self) -> int:
+        return int(self.distances[:, self.reference].min(axis=1).sum())
 
 
 @dataclass(frozen=True)
@@ -53,6 +58,17 @@ class Cut:
 
     added   : int  = 0
     fallback: bool = False
+
+
+@dataclass(frozen=True)
+class RemovalResult:
+    """Keep the replacement in the removed slot. An empty solution means no candidates"""
+
+    pool    : tuple[int, ...]
+    solution: Solution
+
+    cost   : int  | None
+    seconds: float
 
 
 def prepare_experiment(
@@ -70,11 +86,12 @@ def prepare_experiment(
     started = perf_counter()
     is_or   = path.suffix == ".txt"
 
+    coordinates = None
     if is_or:
         distances  = load_instance(path, warm_start=False).distances.astype(int)
         _, details = solve_pmedian(path, **settings      )
     else:
-        distances = load_edge_weights(path)
+        coordinates, distances = load_geometric_data(path)
 
         with pmedian_solver_input(path, p=5, weights=distances) as graph:
             _, details = solve_pmedian(graph, **settings)
@@ -135,7 +152,8 @@ def prepare_experiment(
 
         searched       - started ,
         perf_counter() - searched,
-        is_or,
+        is_or      ,
+        coordinates,
     )
 
 
@@ -171,7 +189,7 @@ def _partition(
     return labels
 
 
-def _memory_variants(case: Experiment):
+def memory_variants(case: Experiment) -> tuple[str, int, int, dict[str, Cut]]:
     """Classify the original elite once and reuse equivalent partitions"""
 
     original = tuple(
@@ -300,20 +318,61 @@ def _replacement_pools(
     return pools
 
 
+def reoptimize_removal(
+    case: Experiment    ,
+    cuts: dict[str, Cut],
+
+    position: int,
+) -> dict[str, RemovalResult]:
+    """Enumerate each pool for one zero-based position in the sorted reference"""
+
+    reference = case.reference
+    if not 0 <= position < len(reference):
+        raise ValueError(f"Removal position must be in [0, {len(reference)}).")
+
+    before     = reference     [:position        ]
+    after      = reference     [position + 1:    ]
+    fixed_cost = case.distances[:, before + after].min(axis=1)
+
+    results = {}
+    for variant, pool in _replacement_pools(case, cuts, position).items():
+        started = perf_counter()
+
+        solution, cost = (), None
+        if len(pool):
+            costs = np.minimum(fixed_cost[:, None], case.distances[:, pool]).sum(axis=0)
+
+            index =     costs.argmin()
+            cost  = int(costs[index] )
+
+            solution = before + (int(pool[index]),) + after
+
+        elapsed = perf_counter() - started
+
+        results[variant] = RemovalResult(
+            tuple(map(int, pool)),
+
+            solution,
+            cost    ,
+            elapsed ,
+        )
+
+    return results
+
+
 def benchmark_case(case: Experiment) -> list[dict]:
-    """Forbid one facility and optimize the single free position by enumeration"""
+    """Compare the variants at up to three sampled positions"""
 
-    started           = perf_counter()
-    category, components, patterns, cuts = _memory_variants(case)
-    structure_seconds = perf_counter() - started
+    started                              = perf_counter   ()
+    category, components, patterns, cuts = memory_variants(case)
+    structure_seconds                    = perf_counter   () - started
 
-    distances = case.distances
     reference = case.reference
 
-    n = len(distances)
-    p = len(reference)
+    n = len(case.distances)
+    p = len(reference     )
 
-    reference_cost = int(distances[:, reference].min(axis=1).sum())
+    reference_cost = case.reference_cost
 
     common = {
         "instance"       : case.name,
@@ -340,29 +399,17 @@ def benchmark_case(case: Experiment) -> list[dict]:
 
     rows = []
     for position in positions:
-        fixed      = reference[:position] + reference[position + 1:]
-        fixed_cost = distances[:, fixed ].min(axis=1)
+        results = reoptimize_removal(
+            case    ,
+            cuts    ,
+            position,
+        )
 
-        pools = _replacement_pools(case, cuts, position)
+        baseline = results[BASELINE].cost
 
-        for variant, pool in pools.items():
-            started = perf_counter()
-
-            objective = replacement = None
-            if len(pool):
-                costs = np.minimum(
-                    fixed_cost[:, None],
-                    distances [:, pool],
-                ).sum(axis=0)
-
-                index = costs.argmin()
-
-                objective   = int(costs[index])
-                replacement = int(pool [index]) + 1
-
-            elapsed = perf_counter() - started
-            if variant == BASELINE:
-                baseline = objective
+        for variant, result in results.items():
+            objective   = result.cost
+            replacement = result.solution[position] + 1 if result.solution else None
 
             cut = cuts.get(variant)
 
@@ -373,7 +420,7 @@ def benchmark_case(case: Experiment) -> list[dict]:
                 "removed_facility" : reference[position] + 1,
 
                 "variant" : variant,
-                "status"  : "OPTIMAL" if len(pool) else "INFEASIBLE_POOL",
+                "status"  : "OPTIMAL" if result.solution else "INFEASIBLE_POOL",
 
                 "replacement_facility"             : replacement,
                 "objective_value"                  : objective  ,
@@ -381,14 +428,14 @@ def benchmark_case(case: Experiment) -> list[dict]:
                 "gap_to_baseline_percent"          : _gap_percent(objective, baseline      ),
                 "degradation_vs_reference_percent" : _gap_percent(objective, reference_cost),
 
-                "candidate_facility_count"    : len(pool)    ,
-                "candidate_facility_fraction" : len(pool) / n,
+                "candidate_facility_count"    : len(result.pool)    ,
+                "candidate_facility_fraction" : len(result.pool) / n,
 
                 "analysis_memory_size"            : cut.memory_size if cut else None,
                 "trajectory_added_solution_count" : cut.added       if cut else 0   ,
 
                 "guard_fallback_used"   : int(cut is not None and cut.fallback),
-                "total_variant_seconds" : elapsed,
+                "total_variant_seconds" : result.seconds,
             })
 
     return rows

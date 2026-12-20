@@ -5,9 +5,65 @@ from collections.abc import Iterable, Sequence
 import numpy             as np
 import matplotlib.pyplot as plt
 
-from matplotlib.axes   import Axes
-from matplotlib.figure import Figure
-from numpy     .typing import ArrayLike
+from matplotlib.axes        import Axes
+from matplotlib.figure      import Figure
+from numpy.typing           import ArrayLike
+from matplotlib             import colormaps
+from matplotlib.collections import LineCollection
+
+
+def facility_palette(count: int) -> np.ndarray:
+    return colormaps[
+        "tab10"
+        if   count <= 10
+        else "tab20"
+    ].resampled(max(1, count))(
+        np.arange(count)
+    )
+
+
+def draw_assignments(
+    axis       : Axes      ,
+    coordinates: np.ndarray,
+    distances  : np.ndarray,
+    solution   : Sequence[int],
+
+    *,
+
+    line_limit: int | None = None,
+) -> None:
+    """Color nodes by nearest open facility, keeping colors in solution order"""
+
+    nearest = distances[:, solution].argmin(axis=1)
+
+    colors   = facility_palette(len(solution))[nearest]
+    assigned = np.asarray      (    solution )[nearest]
+
+    nodes = np.arange(len(coordinates))
+    if line_limit is not None and line_limit < len(nodes):
+        nodes = np.random.default_rng(42).choice(nodes, size=line_limit, replace=False)
+
+    segments = np.stack(
+        (
+            coordinates[         nodes ],
+            coordinates[assigned[nodes]],
+        ),
+
+        axis=1,
+    )
+
+    axis.add_collection(
+        LineCollection(
+            segments,
+
+            alpha     =0.55,
+            linewidths=0.6 ,
+            colors    =colors[nodes],
+        )
+    )
+
+    axis.scatter(*coordinates                .T, c=colors     , s=13, edgecolors="none"   )
+    axis.scatter(*coordinates[list(solution)].T, c="#17212f", s=85, marker="*", zorder=3)
 
 
 def heatmap(

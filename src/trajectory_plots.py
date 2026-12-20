@@ -3,16 +3,19 @@
 import numpy    as np
 import networkx as nx
 
-from math                   import ceil
-from matplotlib.figure      import Figure
-from collections.abc        import Sequence
-from matplotlib             import colormaps
-from matplotlib.collections import LineCollection
+from math              import ceil
+from matplotlib.figure import Figure
+from collections.abc   import Sequence
 
-from .plots             import heatmap
 from .swap_trajectories import Solution
 from .cooccurrence      import build_cooccurrence_graph
 from .trajectory        import MemoryStructure, TrajectoryAnalysis
+
+from .plots import (
+    draw_assignments,
+    facility_palette,
+    heatmap         ,
+)
 
 
 ORIGINAL_COLOR   = "#2563a7"
@@ -20,27 +23,13 @@ TRAJECTORY_COLOR = "#d36324"
 INACTIVE_COLOR   = "#cbd5e1"
 
 
-def _palette(count: int) -> np.ndarray:
-    return colormaps["tab10" if count <= 10 else "tab20"].resampled(max(1, count))(
-        np.arange(count)
-    )
-
-
 def _draw_solution(axis, analysis: TrajectoryAnalysis, solution: Solution, title: str) -> None:
-    coordinates = analysis.coordinates
-    nearest     = analysis.distances[:, solution].argmin(axis=1)
-
-    colors = _palette(len(solution))[nearest]
-
-    assigned = np.asarray(solution)[nearest]
-    segments = np.stack  ((coordinates, coordinates[assigned]), axis=1)
-
-    axis.add_collection(
-        LineCollection(segments, colors=colors, linewidths=0.6, alpha=0.55)
+    draw_assignments(
+        axis                ,
+        analysis.coordinates,
+        analysis.distances  ,
+        solution            ,
     )
-
-    axis.scatter(*coordinates                .T, c=colors     , s=13, edgecolors="none"   )
-    axis.scatter(*coordinates[list(solution)].T, c="#17212f", s=85, marker="*", zorder=3)
 
     axis.set         (title=title, aspect="equal")
     axis.set_axis_off()
@@ -57,7 +46,7 @@ def _group_colors(memory: MemoryStructure) -> dict:
         best_groups + sorted(set(memory.labels) - {-1})
     )
 
-    return dict(zip(ordered, _palette(len(ordered))))
+    return dict(zip(ordered, facility_palette(len(ordered))))
 
 
 def _draw_cut(axis, coordinates: np.ndarray, memory: MemoryStructure, title: str) -> None:
