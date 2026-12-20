@@ -1,9 +1,9 @@
 """Geometric TSPLIB95 instances and their conversion to p-median graphs"""
 
 import re
+import csv
 
 from pathlib         import Path
-from math            import sqrt
 from itertools       import chain
 from typing          import TextIO
 from collections.abc import Iterator
@@ -51,13 +51,20 @@ def select_geometric_instances(
 
     *,
 
-    max_dimension: int,
-    pattern      : str | None = None,
-    limit        : int | None = None,
+    max_dimension   : int,
+    pattern         : str | None = None,
+    limit           : int | None = None,
+    edge_weight_type: str | None = None,
 ) -> list[Path]:
     """Filter local TSPs by header and sort by dimension and filename"""
 
     regex = re.compile(pattern or "")
+
+    kinds = (
+        GEOMETRIC_TYPES
+        if   edge_weight_type is None
+        else GEOMETRIC_TYPES & {edge_weight_type}
+    )
 
     instances = []
     for path in directory.glob("*.tsp"):
@@ -67,7 +74,7 @@ def select_geometric_instances(
         with path.open(encoding="latin-1") as file:
             header, first_section = _read_header(file)
 
-            if header.get("TYPE") != "TSP" or header.get("EDGE_WEIGHT_TYPE") not in GEOMETRIC_TYPES:
+            if header.get("TYPE") != "TSP" or header.get("EDGE_WEIGHT_TYPE") not in kinds:
                 continue
 
             n = int(header.get("DIMENSION", "0"))
@@ -75,6 +82,35 @@ def select_geometric_instances(
                 instances.append((n, path.name, path))
 
     return [path for _, _, path in sorted(instances)[:limit]]
+
+
+def geographic_benchmark_instances(root: Path) -> list[Path]:
+    """Local GEO instances represented in both TSPLIB benchmarks"""
+
+    paths = select_geometric_instances(
+        root / "instances" / "tsplib",
+
+        max_dimension   =300  ,
+        edge_weight_type="GEO",
+    )
+
+    for benchmark in (
+        "tsplib_reopt_facility_removal",
+        "tsplib_max_k_cut_variants"    ,
+    ):
+        with (root / "results" / f"{benchmark}_raw.csv").open(encoding="utf-8") as file:
+            names = {
+                row["instance"]
+                for row in csv.DictReader(file)
+            }
+
+        paths = [
+            path
+            for path      in paths
+            if  path.stem in names
+        ]
+
+    return paths
 
 
 def load_geometric_data(path: Path) -> tuple[np.ndarray, np.ndarray]:

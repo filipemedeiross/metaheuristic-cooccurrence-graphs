@@ -11,7 +11,7 @@ import networkx as nx
 from pymedian          import solve_pmedian
 from pymedian.encoding import to_one_based , to_binary
 
-from .partition         import max_p_cut_local_search
+from .partition         import active_max_p_cut
 from .cooccurrence      import cooccurrence_matrix     , select_elite_memory
 from .tsplib            import load_geometric_data     , pmedian_solver_input
 from .swap_trajectories import Solution, SwapCompletion, complete_swap_memory
@@ -63,24 +63,16 @@ def _memory_structure(
     )
 
     adjacency = cooccurrence_matrix(matrix)
-    active    = np.flatnonzero(matrix   .any(axis=0))
-    connected = np.flatnonzero(adjacency.any(axis=1))
+    active    = np.flatnonzero     (matrix.any(axis=0))
 
-    labels    = np.full(n, -1, dtype=int)
-    cut_share = 0.0
+    labels, cut_share = active_max_p_cut(
+        adjacency,
+        p        ,
 
-    if connected.size:
-        labels[connected], cut, internal = max_p_cut_local_search(
-            adjacency[np.ix_(connected, connected)],
-            p                                      ,
-
-            n_restarts=min(cut_restarts, max(5, 2400 // connected.size)),
-            max_iter  =min(cut_max_iter, 800                           ) if connected.size > 400 else cut_max_iter,
-
-            seed=seed,
-        )
-
-        cut_share = cut / (cut + internal)
+        n_restarts=cut_restarts,
+        max_iter  =cut_max_iter,
+        seed      =seed        ,
+    )
 
     return MemoryStructure(adjacency, active, labels, solutions[int(costs.argmin())], cut_share)
 

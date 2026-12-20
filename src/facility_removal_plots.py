@@ -2,12 +2,10 @@
 
 import numpy as np
 
-from matplotlib.figure      import Figure
-from matplotlib.patheffects import withStroke
+from matplotlib.figure   import Figure
+from pymedian  .encoding import to_one_based
 
-from pymedian.encoding import to_one_based
-
-from .plots              import draw_assignments
+from .plots              import annotate_facilities, draw_assignments
 from .max_k_cut_variants import (
     BASELINE,
     ORIGINAL,
@@ -55,22 +53,6 @@ def removal_rows(results: dict[str, RemovalResult], position: int) -> list[dict]
     ]
 
 
-def _annotate(axis, coordinates, facilities):
-    for node in facilities:
-        axis.annotate(
-            str(node + 1),
-            coordinates[node],
-
-            zorder    =5              ,
-            fontsize  =8              ,
-            xytext    =(5, 4)         ,
-            color     ="#17212f"    ,
-            textcoords="offset points",
-
-            path_effects=[withStroke(linewidth=2, foreground="white")],
-        )
-
-
 def _draw_solution(axis, case, solution, line_limit):
     draw_assignments(
         axis            ,
@@ -81,7 +63,7 @@ def _draw_solution(axis, case, solution, line_limit):
         line_limit=line_limit,
     )
 
-    _annotate(axis, case.coordinates, solution)
+    annotate_facilities(axis, case.coordinates, solution)
 
 
 def plot_reference(case: Experiment, position: int, line_limit: int | None = None) -> Figure:
@@ -146,7 +128,7 @@ def _draw_pool(axis, case, position, result):
             linewidths=0.5    ,
         )
 
-    _annotate(axis, points, fixed + chosen)
+    annotate_facilities(axis, points, fixed + chosen)
 
 
 def plot_variants(

@@ -74,13 +74,18 @@ class RemovalResult:
 def prepare_experiment(
     path   : Path,
     optimum: int | None = None,
+
+    *,
+
+    factor      : float = 0.5 ,
+    top_fraction: float = 0.10,
 ) -> Experiment:
-    """Use the search settings and distance conventions of notebook 10"""
+    """Solve and reprice the search memory using notebook 10's defaults"""
 
     settings = dict(
         restarts=10 ,
         max_iter=30 ,
-        factor  =0.5,
+        factor  =factor,
     )
 
     started = perf_counter()
@@ -106,7 +111,7 @@ def prepare_experiment(
 
         record["cost"] = int(distances[:, selected].min(axis=1).sum())
 
-    elite = select_elite_memory(memory, fraction=0.10)
+    elite = select_elite_memory(memory, fraction=top_fraction)
 
     best = min(
         (

@@ -111,6 +111,37 @@ def max_p_cut_local_search(
     return best_labels, best_cut, best_internal
 
 
+def active_max_p_cut(
+    adjacency: np.ndarray,
+    p        : int       ,
+
+    *,
+
+    n_restarts: int = 40  ,
+    max_iter  : int = 2000,
+    seed      : int = 42  ,
+) -> tuple[np.ndarray, float]:
+    """Partition nonisolated facilities and return labels (-1 for isolates) and cut share"""
+
+    nodes  = np.flatnonzero(    adjacency.any(axis=1))
+    labels = np.full       (len(adjacency), -1       )
+
+    if not nodes.size:
+        return labels, 0.0
+
+    labels[nodes], cut, internal = max_p_cut_local_search(
+        adjacency[np.ix_(nodes, nodes)],
+        p                              ,
+
+        n_restarts=min(n_restarts, max(5, 2400 // len(nodes))),
+        max_iter  =min(max_iter  , 800                       ) if len(nodes) > 400 else max_iter,
+
+        seed=seed,
+    )
+
+    return labels, cut / (cut + internal)
+
+
 def partition_densities(labels, A) -> tuple[float, float]:
     """Return mean edge weights per possible pair within and between groups"""
 
