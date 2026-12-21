@@ -13,6 +13,10 @@ instances/
     ├── a280.tsp
     ├── berlin52.tsp
     └── …
+└── cnes/
+    ├── ccpmp_restricted_2026H1.txt
+    ├── ccpmp_standard_2026H1.txt
+    └── …
 ```
 
 ## OR-LIBRARY P-MEDIAN INSTANCES
@@ -58,4 +62,12 @@ The loader discovers individual `.tsp` and `.tsp.gz` files in the Heidelberg cat
 ```bash
 # Run from the project root
 uv run python -m scripts.load_tsplib
+```
+
+## CNES ROBOTIC TELESURGERY INSTANCES
+
+Load the 2026H1 Restricted and Standard CCPMP instances, municipal activity and CNES candidate names from the [upstream project](https://github.com/filipemedeiross/robotic-telesurgery-location-optimization). The loader caches these files and the two official IBGE meshes in `instances/cnes/`.
+
+```bash
+uv run python -m scripts.load_cnes
 ```
