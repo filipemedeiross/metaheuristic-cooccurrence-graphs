@@ -1,8 +1,9 @@
 """Structural interpretability metrics for weighted co-occurrence graphs"""
 
-from math      import comb
-from typing    import TypedDict
-from itertools import combinations
+from math        import comb
+from dataclasses import dataclass
+from typing      import TypedDict
+from itertools   import combinations
 
 import numpy    as np
 import networkx as nx
@@ -34,14 +35,26 @@ class StructuralMetrics(TypedDict):
     k_core_densest_subgraph_iou                      : float
 
 
+@dataclass
+class GraphStructure:
+    metrics: StructuralMetrics
+
+    communities : list[frozenset[int]]
+    cut_labels  : np.ndarray
+    core_numbers: dict[int, int]
+
+    core : set[int]
+    dense: set[int]
+
+
 def _community_metrics(
     adjacency      : np.ndarray,
     graph          : nx.Graph  ,
     best_facilities: set[int]  ,
     total_weight   : float,
-) -> dict[str, int | float]:
-    communities = detect_communities(graph, weight="weight")
 
+    communities: list[frozenset[int]],
+) -> dict[str, int | float]:
     if total_weight:
         modularity = nx.community.modularity(
             graph      ,
@@ -93,7 +106,7 @@ def _cut_metrics(
     cut_restarts: int  ,
     cut_max_iter: int  ,
     seed        : int  ,
-) -> dict[str, float]:
+) -> tuple[np.ndarray, dict[str, float]]:
     p = max(1, min(p, len(adjacency)))
 
     if total_weight:
@@ -119,13 +132,13 @@ def _cut_metrics(
         if  labels[u] != labels[v]
     )
 
-    return {
+    return labels, {
         "max_p_cut_fraction_cut"             : fraction_cut,
         "max_p_cut_best_facility_separation" : separated / pairs if pairs else 1.0,
     }
 
 
-def structural_metrics(
+def analyze_structure(
     adjacency      : np.ndarray,
     graph          : nx.Graph  ,
     best_facilities: set[int]  ,
@@ -136,18 +149,20 @@ def structural_metrics(
     cut_restarts: int = 10  ,
     cut_max_iter: int = 1000,
     seed        : int = 42  ,
-) -> StructuralMetrics:
+) -> GraphStructure:
     """Measure structural patterns and their overlap with the best solution"""
 
     total_weight = float(adjacency.sum()) / 2
 
+    communities       = detect_communities(graph, weight="weight")
     community_metrics = _community_metrics(
         adjacency      ,
         graph          ,
         best_facilities,
         total_weight   ,
+        communities    ,
     )
-    cut_metrics       = _cut_metrics      (
+    cut_labels, cut_metrics = _cut_metrics(
         adjacency      ,
         best_facilities,
         p              ,
@@ -179,7 +194,7 @@ def structural_metrics(
     edge_count = graph.number_of_edges()
     union      = core | dense
 
-    return {
+    metrics : StructuralMetrics = {
         **community_metrics,
         **cut_metrics      ,
 
@@ -200,3 +215,38 @@ def structural_metrics(
 
         "k_core_densest_subgraph_iou" : len(core & dense) / len(union) if union else 1.0,
     }
+
+    return GraphStructure(
+        metrics     ,
+        communities ,
+        cut_labels  ,
+        core_numbers,
+        core        ,
+        dense       ,
+    )
+
+
+def structural_metrics(
+    adjacency      : np.ndarray,
+    graph          : nx.Graph  ,
+    best_facilities: set[int]  ,
+    p              : int,
+
+    *,
+
+    cut_restarts: int = 10  ,
+    cut_max_iter: int = 1000,
+    seed        : int = 42  ,
+) -> StructuralMetrics:
+    """Return the benchmark metrics without retaining node memberships"""
+
+    return analyze_structure(
+        adjacency      ,
+        graph          ,
+        best_facilities,
+        p              ,
+
+        cut_restarts=cut_restarts,
+        cut_max_iter=cut_max_iter,
+        seed        =seed        ,
+    ).metrics

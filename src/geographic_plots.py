@@ -1,4 +1,4 @@
-"""Geographic views of TSPLIB p-median solutions and their elite co-occurrence graphs"""
+"""Geographic views of p-median solutions and their elite co-occurrence graphs"""
 
 import json
 
@@ -228,5 +228,196 @@ def plot_geographic_summary(case: Experiment) -> Figure:
 
     figure.suptitle (f"{case.name} · {len(points)} locations · elite size {len(case.elite.matrix)}")
     figure.supxlabel("Stars and rings mark open facilities. Orange marks the dense subgraph."      , fontsize=9)
+
+    return figure
+
+
+def load_ibge_geography(
+    directory: Path    ,
+    codes    : set[str],
+) -> tuple[dict, list[np.ndarray]]:
+    """Project official SIRGAS 2000 meshes before computing municipal centroids"""
+
+    from pyproj import Transformer
+
+    from shapely.geometry import shape
+    from shapely.ops      import transform
+    from shapely          import get_parts, make_valid
+
+    project = Transformer.from_crs(
+        4674,
+        5880,
+
+        always_xy=True,
+    ).transform
+
+    def geometries(filename, wanted=None):
+        features = json.loads(
+            (
+                directory / filename
+            ).read_text(encoding="utf-8-sig")
+        )["features"]
+
+        for feature in features:
+            code = str(feature["properties"]["codarea"])
+
+            if wanted is None or code in wanted:
+                geometry = shape(feature["geometry"])
+
+                if not geometry.is_valid:
+                    geometry = make_valid(geometry)
+
+                yield code, transform(project, geometry)
+
+    centroids = {
+        code : polygon.centroid.coords[0]
+        for code, polygon in geometries("municipalities.geojson", codes)
+    }
+
+    if missing := codes - centroids.keys():
+        raise ValueError(f"Missing municipal centroids for IBGE codes {sorted(missing)}")
+
+    states = dict(geometries("states.geojson"))
+
+    if len(states) != 27:
+        raise ValueError(f"Expected 27 federative units, found {len(states)}")
+
+    rings = [
+        np.asarray(polygon.exterior.coords)
+        for geometry in states.values(        )
+        for polygon  in get_parts    (geometry)
+        if  polygon.geom_type == "Polygon"
+    ]
+
+    return centroids, rings
+
+
+def plot_cnes_summary(case, rows, names, centroids, rings) -> Figure:
+    """Map demand assignments and candidate memberships on the same Brazil mesh"""
+
+    figure = Figure(figsize=(15, 10), layout="constrained")
+    axes   = figure.subplots(2 , 3 ).ravel()
+
+    solution, core, dense, cut, community, key = axes
+
+    for axis in axes[:-1]:
+        axis.add_collection(
+            PolyCollection(
+                rings,
+
+                facecolors="#faf8f0",
+                edgecolors="#abb2b5",
+
+                zorder    =0   ,
+                linewidths=0.55,
+            )
+        )
+
+        axis.autoscale_view()
+        axis.set_aspect    ("equal")
+        axis.set_axis_off  ()
+
+    instance = case.instance
+    points   = np.array([centroids[code] for code in instance.candidates])
+    origins  = np.array([centroids[code] for code in instance.origins   ])
+    best     = case.best
+
+    palette = facility_palette(len(best))
+
+    draw_assignments(
+        solution          ,
+        origins           ,
+        instance.distances,
+        best              ,
+
+        facility_coordinates=points ,
+        palette             =palette,
+    )
+
+    solution.set_title(f"Nearest open station · {case.summary['weighted_mean_km']:.1f} km mean")
+
+    for axis in (core, dense, cut, community):
+        axis.scatter(*points      .T, s=11, color     ="#a4adb2",                      edgecolors="none"             )
+        axis.scatter(*points[best].T, s=80, linewidths=1.1        , facecolors="none", edgecolors="#17212f", zorder=4)
+
+    levels = np.array([row["core_number"] for row in rows])
+    active = levels > 0
+
+    colors = core.scatter(
+        *points[active].T,
+
+        c         =levels[active],
+        edgecolors="none"   ,
+        cmap      ="viridis",
+        vmin      =0        ,
+        s         =23       ,
+    )
+
+    figure.colorbar(
+        colors,
+
+        ax    =core,
+        shrink=0.65,
+        ticks =MaxNLocator(integer=True, nbins=5),
+    )
+
+    core.set_title(f"Core number · maximum {levels.max()}")
+
+    dense.scatter(
+        *points[sorted(case.structure.dense)].T,
+
+        s         =28    ,
+        edgecolors="none",
+        color     ="#c65219",
+    )
+
+    dense.set_title(f"Densest subgraph · {len(case.structure.dense)} candidates")
+
+    for axis, field, title in (
+        (cut      , "cut_group", f"Max-{len(best)}-Cut"     ),
+        (community, "community", "Non-singleton communities"),
+    ):
+        labels  = np.array([row[field] or 0 for row in rows])
+        members = labels > 0
+
+        if members.any():
+            count = int(labels.max())
+
+            colors = axis.scatter(
+                *points[members].T,
+
+                c         =labels[members],
+                s         =25             ,
+                edgecolors="none"         ,
+
+                cmap=ListedColormap(facility_palette(count    )             ),
+                norm=BoundaryNorm  (np.arange       (count + 1) + 0.5, count),
+            )
+
+            figure.colorbar(colors, ax=axis, shrink=0.65, ticks=np.arange(1, count + 1))
+
+        axis.set_title(title)
+
+    key.set_axis_off()
+    key.set_title   ("Open stations and their catchments", loc="left")
+
+    for i, node in enumerate(best):
+        y = 0.95 - i * min(0.085, 0.87 / len(best))
+
+        key.scatter(
+            0.03,
+            y   ,
+
+            marker   ="*",
+            s        =120,
+            color    =palette[i]   ,
+            edgecolor="#17212f"  ,
+            transform=key.transAxes,
+        )
+
+        key.text(0.09, y, names[instance.candidates[node]], va="center", transform=key.transAxes)
+
+    figure.suptitle (f"{case.scenario} · {len(best)} stations · {len(points)} eligible municipalities"             )
+    figure.supxlabel("Gray points have core number zero, are outside the dense subgraph, or have no group label.\n", fontsize=9)
 
     return figure

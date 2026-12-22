@@ -31,10 +31,14 @@ def draw_assignments(
 
     *,
 
-    line_limit: int        | None = None,
-    palette   : np.ndarray | None = None,
+    facility_coordinates: np.ndarray | None = None,
+    line_limit          : int        | None = None,
+    palette             : np.ndarray | None = None,
 ) -> None:
     """Color nodes by nearest open facility, keeping colors in solution order"""
+
+    if facility_coordinates is None:
+        facility_coordinates = coordinates
 
     nearest = distances[:, solution].argmin(axis=1)
 
@@ -50,8 +54,8 @@ def draw_assignments(
 
     segments = np.stack(
         (
-            coordinates[         nodes ],
-            coordinates[assigned[nodes]],
+            coordinates         [         nodes ],
+            facility_coordinates[assigned[nodes]],
         ),
 
         axis=1,
@@ -67,8 +71,8 @@ def draw_assignments(
         )
     )
 
-    axis.scatter(*coordinates                .T, c=colors     , s=13, edgecolors="none"   )
-    axis.scatter(*coordinates[list(solution)].T, c="#17212f", s=85, marker="*", zorder=3)
+    axis.scatter(*coordinates                         .T, c=colors   , s=13, edgecolors="none"   )
+    axis.scatter(*facility_coordinates[list(solution)].T, c="#17212f", s=85, marker="*", zorder=3)
 
 
 def annotate_facilities(
