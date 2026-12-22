@@ -16,14 +16,17 @@ class Instance {
 
         Instance ();
         Instance (const string& filename);
+        Instance (vector <vector <int>> assignment_costs, int medians);
 
         bool load (const string& filename);
 
         void floyd_warshall ();
         void describe       () const;
 
-        int get_n    ()                const { return n;          }
-        int get_p    ()                const { return p;          }
+        int get_n         () const { return                            n ; }
+        int get_p         () const { return                            p ; }
+        int get_n_origins () const { return static_cast<int>(dist.size()); }
+
         int operator () (int i, int j) const { return dist[i][j]; }
 };
 

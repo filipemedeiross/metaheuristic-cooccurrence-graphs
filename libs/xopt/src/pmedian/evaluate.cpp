@@ -8,7 +8,7 @@
 using namespace std;
 
 Evaluation evaluate (const Instance& instance, const vector <int>& medoids) {
-    int dist, u, n = instance.get_n();
+    int dist, u, n = instance.get_n_origins();
 
     Evaluation eval;
 
@@ -67,8 +67,8 @@ void update_evaluation (
 ) {
     int u, old_best_dist, dist_to_in;
 
-    int n = instance.get_n();
-    double  cost_delta = 0.0;
+    int    n          = instance.get_n_origins();
+    double cost_delta = 0.0;
 
     for (u = 0; u < n; u++) {
         old_best_dist = eval.d1[u];

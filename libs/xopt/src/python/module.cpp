@@ -17,8 +17,11 @@ PYBIND11_MODULE (xopt, m) {
     py::class_<Instance> (m, "Instance")
         .def(py::init <> ())
 
-        .def(py::init <const std::string&> () , py::arg("filename"))
-        .def("load"          , &Instance::load, py::arg("filename"))
+        .def(py::init <const std::string&> ()                 , py::arg("filename"        ))
+        .def(py::init <std::vector <std::vector <int>>, int>(), py::arg("assignment_costs"), py::arg("p"))
+
+        .def("get_n_origins", &Instance::get_n_origins)
+        .def("load"         , &Instance::load         , py::arg("filename"))
 
         .def("floyd_warshall", &Instance::floyd_warshall)
         .def("describe"      , &Instance::describe      )
@@ -33,8 +36,8 @@ PYBIND11_MODULE (xopt, m) {
                 int i = idx[0].cast <int> ();
                 int j = idx[1].cast <int> ();
 
-                if (i < 0 || i >= instance.get_n() ||
-                    j < 0 || j >= instance.get_n())
+                if (i < 0 || i >= instance.get_n_origins() ||
+                    j < 0 || j >= instance.get_n        ())
                     throw py::index_error("Instance index out of range");
 
                 return instance(i, j);

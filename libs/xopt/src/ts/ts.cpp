@@ -99,6 +99,9 @@ TSResult tspmed (
             best_tabu_cost >= eval.cost)
             memory->update_mask(in_solution);
 
+        if (best_out == -1)
+            break;
+
         *ranges::find(S, best_out) = best_in;
 
         update_evaluation (instance,
