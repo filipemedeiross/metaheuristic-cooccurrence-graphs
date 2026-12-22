@@ -14,7 +14,7 @@ def _validate_positive(name: str, value: int | float) -> None:
 
 
 def solve_pmedian(
-    instance_path: str | Path,
+    instance_path: str | Path | xopt.Instance,
 
     *,
 
@@ -23,16 +23,24 @@ def solve_pmedian(
     factor         : float = 2.0,
     details_format : DetailsFormat = "binary",
 ) -> tuple[Summary, Details]:
+    """Solve an OR-Library file or an in-memory xopt assignment-cost instance"""
 
     _validate_positive("restarts", restarts)
     _validate_positive("max_iter", max_iter)
     _validate_positive("factor"  , factor  )
 
-    path = Path(instance_path)
-    if not path.exists():
-        raise FileNotFoundError(f"Instance file not found: {path}")
+    if isinstance(instance_path, xopt.Instance):
+        instance = instance_path
 
-    instance = xopt.Instance(str(path))
+        name = "<in-memory>"
+    else:
+        path = Path(instance_path)
+
+        if not path.exists():
+            raise FileNotFoundError(f"Instance file not found: {path}")
+
+        instance = xopt.Instance(str(path))
+        name     =               str(path)
 
     n = instance.get_n()
     p = instance.get_p()
@@ -64,7 +72,7 @@ def solve_pmedian(
     long_term_mem = long_term.get_all_solutions(instance)
 
     summary: Summary = {
-        "instance" : str(path),
+        "instance" : name,
         "n"        : n,
         "p"        : p,
 
