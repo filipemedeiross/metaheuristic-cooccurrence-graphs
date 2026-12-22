@@ -117,22 +117,6 @@ class Case:
     structure: GraphStructure
     summary  : dict
 
-    @property
-    def comparison_sets(self) -> dict[str, set[str]]:
-        codes = self.instance.candidates
-
-        return {
-            label : {
-                codes[node]
-                for node in nodes
-            }
-            for label, nodes in (
-                ("Best solution"   , self.best           ),
-                ("Maximum core"    , self.structure.core ),
-                ("Densest subgraph", self.structure.dense),
-            )
-        }
-
 
 def run_case(
     scenario,
@@ -279,55 +263,6 @@ def candidate_rows(case: Case, names: dict[str, str]) -> list[dict]:
         }
         for i, code in enumerate(case.instance.candidates)
     ]
-
-
-def comparison_rows(cases: list[Case]) -> tuple[list[dict], list[dict]]:
-    overlap   = []
-    stability = []
-
-    by_p = {}
-
-    for case in cases:
-        p    = len(case.best)
-        sets =     case.comparison_sets
-
-        by_p.setdefault(p, {})[case.scenario] = sets
-
-        providers = case.instance.existing
-        for label, codes in sets.items():
-            shared = len(codes & providers)
-
-            overlap.append({
-                "scenario" : case.scenario,
-                "p"        : p            ,
-
-                "structure"          : label,
-                "size"               : len(codes    ),
-                "observed_providers" : len(providers),
-
-                "shared"                      : shared,
-                "provider_share_of_structure" : shared / len(codes            ),
-                "jaccard"                     : shared / len(codes | providers),
-            })
-
-    for p, scenarios in by_p.items():
-        for label, restricted in scenarios["Restricted"].items():
-            standard = scenarios["Standard"][label]
-
-            shared = len(restricted & standard)
-
-            stability.append({
-                "p"         : p    ,
-                "structure" : label,
-
-                "restricted_size" : len(restricted),
-                "standard_size"   : len(standard  ),
-
-                "shared"  : shared,
-                "jaccard" : shared / len(restricted | standard),
-            })
-
-    return overlap, stability
 
 
 def assignment_rows(case: Case, names: dict[str, str]) -> list[dict]:
