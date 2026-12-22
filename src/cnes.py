@@ -111,9 +111,12 @@ def municipality_names(directory: Path) -> dict[str, str]:
 
 @dataclass
 class Case:
-    scenario : str
-    instance : MunicipalInstance
-    best     : list[int]
+    scenario: str
+    instance: MunicipalInstance
+
+    best         : list[int                        ]
+    top_solutions: list[tuple[int, tuple[int, ...]]]
+
     structure: GraphStructure
     summary  : dict
 
@@ -146,7 +149,8 @@ def run_case(
         factor  =factor  ,
     )
 
-    memory = details["long_term_memory"]
+    memory         = details["long_term_memory"]
+    solution_costs = {}
 
     for records, field in (
         (memory            , "facilities"),
@@ -163,13 +167,33 @@ def run_case(
             if cost != record["cost"]:
                 raise ValueError(f"{scenario}: NumPy cost {cost} differs from xopt cost {record['cost']}")
 
+            solution_costs[tuple(selected.tolist())] = int(cost)
+
     if not memory:
         raise ValueError(f"{scenario}: empty long-term memory for p={p}")
 
-    best = sorted(
-        i - 1
-        for i in summary["tspmed_facilities"]
+    incumbent = tuple(
+        sorted(
+            i - 1
+            for i in summary["tspmed_facilities"]
+        )
     )
+
+    ranked = sorted(
+        solution_costs,
+
+        key=lambda s: (solution_costs[s], s != incumbent, s),
+    )
+    top_solutions = [
+        (
+            solution_costs[sites],
+                           sites ,
+        )
+        for sites in ranked[:5]
+    ]
+
+    total_cost, best_sites = top_solutions[0]
+    best                   = list(best_sites)
 
     elite     = select_elite_memory     (memory   , top_fraction)
     adjacency = cooccurrence_matrix     (elite    )
@@ -185,14 +209,15 @@ def run_case(
         seed        =seed        ,
     )
 
-    total_demand = int(instance.demand.sum() )
-    total_cost   = int(summary["tspmed_cost"])
+    total_demand = int(instance.demand.sum())
 
     return Case(
-        scenario ,
-        instance ,
-        best     ,
-        structure,
+        scenario,
+        instance,
+        best    ,
+
+        top_solutions,
+        structure    ,
 
         {
             "scenario" : scenario,
